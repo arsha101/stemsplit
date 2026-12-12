@@ -8,7 +8,7 @@ from stemsplit.engines.demucs_engine import sources_to_stems
 
 
 def test_engine_names():
-    assert ENGINES == ("dsp", "demucs")
+    assert ENGINES == ("auto", "colab", "demucs", "dsp")
 
 
 def test_unknown_engine():
