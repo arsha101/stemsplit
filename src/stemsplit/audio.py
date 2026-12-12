@@ -57,9 +57,20 @@ def _load_with_ffmpeg(path: Path, original_error: Exception) -> tuple[np.ndarray
     probe_sr = 44100
     channels = 2
     cmd = [
-        ffmpeg, "-v", "error", "-i", str(path),
-        "-f", "f32le", "-acodec", "pcm_f32le",
-        "-ac", str(channels), "-ar", str(probe_sr), "-",
+        ffmpeg,
+        "-v",
+        "error",
+        "-i",
+        str(path),
+        "-f",
+        "f32le",
+        "-acodec",
+        "pcm_f32le",
+        "-ac",
+        str(channels),
+        "-ar",
+        str(probe_sr),
+        "-",
     ]
     result = subprocess.run(cmd, capture_output=True, check=False)
     if result.returncode != 0:
