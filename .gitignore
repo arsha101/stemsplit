@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Tools
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Audio you separate locally (keep the repo free of music files)
+separated/
+output/
+*.mp3
+*.wav
+*.flac
+*.ogg
+*.m4a
+!examples/audio/*.wav
+
+# Gradio
+.gradio/
+flagged/
