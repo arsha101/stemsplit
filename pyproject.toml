@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stemsplit"
+version = "0.1.0"
+description = "Split songs into vocals, drums, bass and other stems with classical signal processing (optional AI engine)."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [{ name = "stemsplit contributors" }]
+keywords = ["audio", "music", "source separation", "stems", "dsp", "hpss", "repet", "karaoke"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Multimedia :: Sound/Audio :: Analysis",
+    "Intended Audience :: End Users/Desktop",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "soundfile>=0.12",
+]
+
+[project.optional-dependencies]
+ui = ["gradio>=4.0"]
+ai = ["demucs>=4.0"]
+dev = ["pytest>=7", "ruff>=0.4"]
+
+[project.scripts]
+stemsplit = "stemsplit.cli:main"
+stemsplit-ui = "stemsplit.webui:main"
+
+[project.urls]
+Homepage = "https://github.com/OWNER/stemsplit"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
