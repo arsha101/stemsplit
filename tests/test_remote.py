@@ -102,6 +102,7 @@ def test_colab_engine_round_trip(fake_colab, song):
         # Uploading rounds the song very slightly, so compare by agreement (SDR).
         assert sdr(local[name], out[name]) > 40.0
     assert any("Colab" in m for m in seen)
+    assert len(seen) == len(set(seen)), "progress messages should not repeat"
 
 
 @needs_gradio
@@ -148,3 +149,26 @@ def test_auto_without_demucs_ends_with_dsp(song, monkeypatch):
     out = engine.separate(song, SR, stems=2)
     assert engine.used == "laptop (dsp)"
     assert set(out) == {"vocals", "music"}
+
+
+@needs_gradio
+def test_auto_uses_laptop_while_colab_is_busy_with_another_song(fake_colab):
+    """A second song that would have to wait for Colab goes to the laptop."""
+    import threading
+
+    long_song, _ = make_demo_song(sr=SR, seconds=90.0)  # keeps the fake Colab busy
+    first = threading.Thread(
+        target=ColabEngine(url=fake_colab, remote_engine="dsp").separate,
+        args=(long_song, SR, 4),
+    )
+    first.start()
+    try:
+        import time
+
+        time.sleep(2.0)  # the first song is now being separated
+        second = AutoEngine(url=fake_colab, fallback="dsp", remote_engine="dsp", queue_wait=1.0)
+        second.separate(long_song[:, : SR * 3], SR, stems=2)
+        assert second.used == "laptop (dsp)"
+        assert "busy" in second.note
+    finally:
+        first.join()
