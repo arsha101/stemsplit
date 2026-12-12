@@ -11,6 +11,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - `Start stemsplit.bat`: double-click launcher for Windows.
 - `stemsplit-ui` opens the browser automatically (`--no-browser` to turn it off).
 
+### Changed
+
+- The web page uses blue instead of orange for buttons and selected options.
+
 ### Fixed
 
 - Starting `stemsplit-ui` while it is already running now opens the existing
