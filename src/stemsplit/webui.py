@@ -19,6 +19,7 @@ import webbrowser
 from pathlib import Path
 
 from stemsplit.audio import load_audio, save_audio
+from stemsplit.config import get_colab_url, set_colab_url
 from stemsplit.engines import ENGINES, EngineUnavailableError, get_engine
 from stemsplit.separator import FOUR_STEMS, TWO_STEMS
 
@@ -27,10 +28,19 @@ MODE_LABELS = {
     "Music & voice (2 stems)": 2,
 }
 ENGINE_LABELS = {
-    "Classical DSP (no AI, default)": "dsp",
-    "Demucs AI (optional, needs stemsplit[ai])": "demucs",
+    "Auto: Google Colab GPU, else this laptop (AI)": "auto",
+    "Google Colab GPU only": "colab",
+    "This laptop only (Demucs AI)": "demucs",
+    "Classical DSP (no AI, rough)": "dsp",
 }
 ALL_STEMS = ("vocals", "drums", "bass", "other", "music")
+WHERE = {
+    "colab": "Google Colab's GPU",
+    "laptop (demucs)": "this laptop (Demucs AI)",
+    "laptop (dsp)": "this laptop (classical DSP, rough)",
+    "demucs": "this laptop (Demucs AI)",
+    "dsp": "this laptop (classical DSP, rough)",
+}
 
 UI_INSTALL_HINT = 'The web page needs Gradio. Install it with:  pip install "stemsplit[ui]"'
 
@@ -41,19 +51,65 @@ def run_separation(
     engine_name: str,
     out_root: str | Path,
     progress=None,
+    fmt: str = "wav",
+    info: dict | None = None,
 ) -> list[Path]:
-    """Separate one file and save the stems under ``out_root``; return their paths."""
+    """Separate one file and save the stems under ``out_root``; return their paths.
+
+    If ``info`` is a dict, ``info["used"]`` and ``info["note"]`` tell where the
+    song was separated and why Colab was skipped (for the Auto engine).
+    """
     if not audio_path:
         raise ValueError("Please upload a song first.")
-    stems = MODE_LABELS[mode_label]
+    stems = MODE_LABELS[mode_label] if mode_label in MODE_LABELS else int(mode_label)
     engine_name = ENGINE_LABELS.get(engine_name, engine_name)
     if engine_name not in ENGINES:
         raise ValueError(f"Unknown engine {engine_name!r}")
 
     audio, sr = load_audio(audio_path)
-    result = get_engine(engine_name).separate(audio, sr, stems=stems, progress=progress)
+    engine = get_engine(engine_name)
+    result = engine.separate(audio, sr, stems=stems, progress=progress)
+    if info is not None:
+        info["used"] = getattr(engine, "used", "") or engine_name
+        info["note"] = getattr(engine, "note", "")
     folder = Path(out_root) / Path(audio_path).stem
-    return [save_audio(folder / name, stem, sr) for name, stem in result.items()]
+    return [save_audio(folder / name, stem, sr, fmt=fmt) for name, stem in result.items()]
+
+
+def api_separate(audio_file, stems, engine_name="demucs") -> list[str]:
+    """The ``/separate`` endpoint that a computer calls when it uses this page on Colab.
+
+    Runs only on the machine serving the page (``auto``/``colab`` are mapped to
+    ``demucs`` so a Colab page never forwards songs elsewhere) and returns
+    FLAC files, which are about half the size of WAV to download.
+    """
+    engine_name = str(engine_name or "demucs")
+    if engine_name not in ("demucs", "dsp"):
+        engine_name = "demucs"
+    out_root = tempfile.mkdtemp(prefix="stemsplit-api-")
+    path = audio_file if isinstance(audio_file, str) else getattr(audio_file, "name", audio_file)
+    paths = run_separation(path, str(int(stems)), engine_name, out_root, fmt="flac")
+    return [str(p) for p in paths]
+
+
+def colab_status(url: str) -> str:
+    """Human-readable check of a Colab link."""
+    if not url:
+        return "No Colab link saved. Songs are separated on this laptop."
+    if _page_title(url) == "stemsplit":
+        return f"Connected to Colab at {url}"
+    return (
+        f"Saved {url}, but it does not answer right now. Is the Colab notebook running? "
+        "Songs will be separated on this laptop until it does."
+    )
+
+
+def _page_title(url: str) -> str:
+    try:
+        with urllib.request.urlopen(url.rstrip("/") + "/config", timeout=8) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace")).get("title", "")
+    except (OSError, ValueError):
+        return ""
 
 
 def build_app():
@@ -68,15 +124,26 @@ def build_app():
             progress(fraction, desc=message)
 
         out_root = tempfile.mkdtemp(prefix="stemsplit-")
+        info: dict = {}
         try:
-            paths = run_separation(audio_path, mode_label, engine_label, out_root, report)
+            paths = run_separation(
+                audio_path, mode_label, engine_label, out_root, report, info=info
+            )
         except (ValueError, EngineUnavailableError, RuntimeError) as err:
             raise gr.Error(str(err)) from err
         by_name = {p.stem: str(p) for p in paths}
         players = [
             gr.update(value=by_name.get(name), visible=name in by_name) for name in ALL_STEMS
         ]
-        return [*players, [str(p) for p in paths]]
+        where = WHERE.get(info.get("used", ""), info.get("used", ""))
+        status = f"Separated on **{where}**."
+        if info.get("note") and info.get("used") != "colab":
+            status += f" (Colab was not used: {info['note']}.)"
+        return [*players, [str(p) for p in paths], status]
+
+    def on_save_link(url):
+        saved = set_colab_url(url or "")
+        return gr.update(value=saved), colab_status(saved)
 
     # Blue accents (buttons, selected options, progress bars).
     theme = gr.themes.Default(primary_hue="blue", secondary_hue="blue")
@@ -88,9 +155,9 @@ def build_app():
         gr.Markdown(
             "# stemsplit\n"
             "Split a song into **vocals, drums, bass and other**, or into "
-            "**music & voice**. The default engine uses classical signal "
-            "processing (no AI), so expect some bleed between stems. "
-            "Your audio never leaves this computer."
+            "**music & voice**. The **Auto** engine uses the AI model on your "
+            "Google Colab session when its link is saved below, and on this "
+            "laptop otherwise."
         )
         with gr.Row():
             with gr.Column():
@@ -102,6 +169,20 @@ def build_app():
                     list(ENGINE_LABELS), value=next(iter(ENGINE_LABELS)), label="Engine"
                 )
                 button = gr.Button("Separate", variant="primary")
+                status = gr.Markdown()
+                with gr.Accordion("Google Colab (free GPU)", open=False):
+                    gr.Markdown(
+                        "1. Open the stemsplit Colab notebook and press **Run all**.\n"
+                        "2. Copy the `https://....gradio.live` link it prints.\n"
+                        "3. Paste it here and press **Save link**."
+                    )
+                    link = gr.Textbox(
+                        value=get_colab_url,
+                        label="Colab link",
+                        placeholder="https://xxxxxxxx.gradio.live",
+                    )
+                    save = gr.Button("Save link")
+                    link_status = gr.Markdown(value=lambda: colab_status(get_colab_url()))
             with gr.Column():
                 players = [
                     gr.Audio(
@@ -114,12 +195,26 @@ def build_app():
                 ]
                 files = gr.File(label="Download all stems", file_count="multiple")
 
+        # Hidden endpoint used by other computers when this page runs on Colab.
+        api_in = gr.File(visible=False)
+        api_stems = gr.Number(value=4, visible=False)
+        api_engine = gr.Textbox(value="demucs", visible=False)
+        api_out = gr.File(file_count="multiple", visible=False)
+        api_button = gr.Button(visible=False)
+        api_button.click(
+            api_separate,
+            inputs=[api_in, api_stems, api_engine],
+            outputs=api_out,
+            api_name="separate",
+        )
+
         def show_players(mode_label):
             wanted = FOUR_STEMS if MODE_LABELS[mode_label] == 4 else TWO_STEMS
             return [gr.update(visible=name in wanted) for name in ALL_STEMS]
 
         mode.change(show_players, inputs=mode, outputs=players)
-        button.click(on_separate, inputs=[song, mode, engine], outputs=[*players, files])
+        button.click(on_separate, inputs=[song, mode, engine], outputs=[*players, files, status])
+        save.click(on_save_link, inputs=link, outputs=[link, link_status])
     app.stemsplit_theme = theme
     return app
 
