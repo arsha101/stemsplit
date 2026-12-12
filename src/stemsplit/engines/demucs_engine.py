@@ -90,16 +90,26 @@ class DemucsEngine:
         wav = (wav - mean) / std
 
         report(0.1, f"Separating with Demucs on {device}")
-        with torch.no_grad():
-            sources = apply_model(
-                model,
-                wav[None],
-                device=device,
-                shifts=self.shifts,
-                split=True,
-                overlap=0.25,
-                progress=False,
-            )[0]
+
+        def run(on: str):
+            with torch.no_grad():
+                return apply_model(
+                    model,
+                    wav[None],
+                    device=on,
+                    shifts=self.shifts,
+                    split=True,
+                    overlap=0.25,
+                    progress=False,
+                )[0]
+
+        try:
+            sources = run(device)
+        except torch.cuda.OutOfMemoryError:
+            # Small laptop GPUs (e.g. 4 GB) can run out of memory: use the CPU.
+            torch.cuda.empty_cache()
+            report(0.1, "GPU memory full - continuing on the processor (slower)")
+            sources = run("cpu")
         sources = (sources * std + mean).cpu().numpy()
 
         report(0.9, "Resampling stems")
