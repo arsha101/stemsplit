@@ -260,6 +260,14 @@ how to install it instead of crashing, and the Auto engine falls back to DSP.
 
 ## Speed
 
+Measured on a laptop with an NVIDIA RTX 3050 Laptop GPU (4 GB):
+
+| Engine | 3-minute song | Notes |
+|---|---:|---|
+| demucs on the laptop GPU | about 10 s | uses about 0.6 GB of GPU memory; the first run also downloads the model (about 30 s) |
+| colab | separation time on Colab's GPU + upload/download time | upload and download of a 3-minute song add some time on a typical home connection |
+| dsp | about 53 s | CPU only |
+
 The DSP engine takes about **53 seconds for a 3-minute song** (44.1 kHz
 stereo) on an ordinary laptop CPU and needs about 1.7 GB of memory at its peak
 (roughly 10 MB per second of audio), so very long recordings are best cut up first. Music
