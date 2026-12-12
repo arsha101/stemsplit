@@ -5,7 +5,7 @@ time-frequency bin, saying how much of that bin belongs to a source.
 """
 
 from stemsplit.dsp.bands import bandpass_mask, lowpass_mask
-from stemsplit.dsp.hpss import hpss_masks
+from stemsplit.dsp.hpss import hpss_masks, transient_mask
 from stemsplit.dsp.masks import softmask
 from stemsplit.dsp.repet import repet_sim_mask
 from stemsplit.dsp.stereo import centre_mask
@@ -17,4 +17,5 @@ __all__ = [
     "lowpass_mask",
     "repet_sim_mask",
     "softmask",
+    "transient_mask",
 ]
