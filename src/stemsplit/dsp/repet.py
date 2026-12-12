@@ -35,8 +35,15 @@ def repeating_model(
     hop: int,
     k: int = 20,
     min_dist_s: float = 1.0,
+    features: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Estimate the repeating background magnitude (same shape as ``mag``)."""
+    """Estimate the repeating background magnitude (same shape as ``mag``).
+
+    ``features`` (same shape as ``mag``) is what gets compared to find similar
+    frames; by default ``mag`` itself. Passing a version where the voice is
+    turned down (for example the off-centre part of a stereo mix) stops a sung
+    note from "repeating" just because the same note is sung again later.
+    """
     mag = np.asarray(mag, dtype=np.float32)
     _, n_frames = mag.shape
     min_dist = int(round(min_dist_s * sr / hop))
@@ -45,7 +52,7 @@ def repeating_model(
     if k_eff < 1:
         return mag.copy()  # too short to find repeats: treat everything as background
 
-    feats = _pooled_features(mag)
+    feats = _pooled_features(mag if features is None else np.asarray(features, np.float32))
     mag_t = mag.T  # (frames, freqs) for fast gathering
     model = np.empty_like(mag)
     frame_idx = np.arange(n_frames)
@@ -67,6 +74,7 @@ def repet_sim_mask(
     min_dist_s: float = 1.0,
     margin: float = 1.0,
     power: float = 2.0,
+    features: np.ndarray | None = None,
 ) -> np.ndarray:
     """Foreground (non-repeating) soft mask for a ``(freqs, frames)`` magnitude.
 
@@ -79,7 +87,9 @@ def repet_sim_mask(
             so a sustained note is not "repeated" by its own neighbours.
         margin: Larger values make the foreground mask stricter.
         power: Mask sharpness.
+        features: Optional spectrogram used only to find similar frames
+            (see :func:`repeating_model`).
     """
-    background = repeating_model(mag, sr, hop, k=k, min_dist_s=min_dist_s)
+    background = repeating_model(mag, sr, hop, k=k, min_dist_s=min_dist_s, features=features)
     residual = np.maximum(np.asarray(mag, dtype=np.float32) - background, 0.0)
     return softmask(residual, margin * background, power=power, zero=0.0)
