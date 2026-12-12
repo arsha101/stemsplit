@@ -8,11 +8,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **AI by default:** new `auto` engine (now the default) separates with Demucs
+  on your Google Colab session's GPU, and falls back to this computer (Demucs,
+  then classical DSP) when Colab is busy, stopped or not set up. It reports
+  where each song was separated.
+- `colab` engine and a ready-made Colab notebook (`notebooks/stemsplit_colab.ipynb`)
+  that refuses to start without a GPU, so the laptop is used instead.
+- Colab link box in the web page and `--colab-url` on the command line; the link
+  is remembered in `~/.stemsplit/config.json`.
+- `/separate` API endpoint on the web page, used when it runs on Colab.
 - `Start stemsplit.bat`: double-click launcher for Windows.
 - `stemsplit-ui` opens the browser automatically (`--no-browser` to turn it off).
 
 ### Changed
 
+- The default engine is now `auto` (AI) instead of `dsp`: the classical engine
+  sounds poor on real songs.
 - The web page uses blue instead of orange for buttons and selected options.
 
 ### Fixed

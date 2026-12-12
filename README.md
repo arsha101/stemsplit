@@ -3,15 +3,24 @@
 [![CI](https://github.com/arsha101/stemsplit/actions/workflows/ci.yml/badge.svg)](https://github.com/arsha101/stemsplit/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arsha101/stemsplit/blob/main/notebooks/stemsplit_colab.ipynb)
 
 **Split a song into stems (vocals, drums, bass, other), or into music & voice,
-with classical signal processing. No AI is needed.**
+using the Demucs AI model on Google Colab's free GPU, with automatic fallback to
+your own computer.**
 
 stemsplit is a command line tool, a small local web page and a Python library.
-The default engine uses well-known signal processing methods (HPSS, REPET-SIM
-and a stereo centre cue), so it installs in seconds, runs on any computer, and
-you can read exactly how it works. If you want cleaner results, an optional AI
-engine (Demucs) can be switched on.
+It has four engines:
+
+| Engine | Where it runs | Quality |
+|---|---|---|
+| **auto** (default) | Your Google Colab session's GPU; if Colab is busy, stopped or not set up, **this computer** (Demucs, using its GPU if it has one) | AI, clean |
+| **colab** | Only Google Colab | AI, clean |
+| **demucs** | Only this computer | AI, clean |
+| **dsp** | This computer, classical signal processing (HPSS, REPET-SIM, stereo cue) | rough: audible bleed and "watery" noise |
+
+The classical engine is kept because it is tiny, needs no AI, and is a readable
+example of how separation works. For music you want to listen to, use the AI.
 
 ![The stemsplit web page in Music & voice mode](docs/images/webui.jpg)
 
@@ -25,8 +34,12 @@ engine (Demucs) can be switched on.
 - Reads WAV, FLAC, OGG and MP3 (and M4A/AAC and more if `ffmpeg` is installed).
   Writes 24-bit WAV or FLAC.
 - Works on stereo and mono files of any sample rate.
-- **Light by default:** needs only `numpy`, `scipy` and `soundfile`.
-- **Optional extras:** a web page (`[ui]`, Gradio) and an AI engine (`[ai]`, Demucs).
+- **Free cloud GPU:** a ready-made [Colab notebook](https://colab.research.google.com/github/arsha101/stemsplit/blob/main/notebooks/stemsplit_colab.ipynb). Paste its link
+  into stemsplit once and songs are separated there.
+- **Automatic fallback:** if Colab is busy or stopped, songs are separated on
+  this computer instead. stemsplit always tells you which one was used.
+- **Optional extras:** a web page (`[ui]`, Gradio) and the local AI engine
+  (`[ai]`, Demucs). The core needs only `numpy`, `scipy` and `soundfile`.
 - A built-in, copyright-free **demo song** with known stems, so you can try it
   and *measure* the quality without a music file.
 
@@ -47,7 +60,15 @@ python -m venv .venv
 # 3. Install
 pip install .            # command line + Python library (light)
 pip install ".[ui]"      # + the web page
-pip install ".[ai]"      # + the Demucs AI engine (large: PyTorch, ~2 GB)
+pip install ".[ai]"      # + the Demucs AI engine on this computer (PyTorch)
+```
+
+**Using an NVIDIA GPU on Windows or Linux?** Install the GPU build of PyTorch
+first, otherwise pip picks the slower CPU-only build (about 2 GB download):
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cu130
+pip install ".[ai,ui]"
 ```
 
 Or install straight from GitHub without cloning:
@@ -55,6 +76,29 @@ Or install straight from GitHub without cloning:
 ```bash
 pip install "stemsplit @ git+https://github.com/arsha101/stemsplit.git"
 ```
+
+## Use Google Colab's free GPU (recommended)
+
+1. Open the notebook: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arsha101/stemsplit/blob/main/notebooks/stemsplit_colab.ipynb)
+2. Click **Runtime → Run all**. Sign in with Google if asked and click **Run anyway**.
+3. After 2–3 minutes the last cell prints a link like `https://xxxxxxxx.gradio.live`.
+4. Give that link to stemsplit on your computer, **once per Colab session**:
+   - web page: open **Google Colab (free GPU)**, paste it, press **Save link**, or
+   - command line: `stemsplit --colab-url https://xxxxxxxx.gradio.live`
+5. Separate songs as usual with the **Auto** engine. Keep the Colab tab open.
+
+You can also just open the `gradio.live` link in any browser and use stemsplit
+right there, with nothing installed locally.
+
+**When does Auto use this computer instead?** When no Colab link is saved, the
+link no longer answers (the Colab session ended), another song is already
+waiting in the Colab queue, Colab could not give you a GPU (the notebook then
+stops on purpose), or anything fails there. Free Colab sessions end after a
+while of inactivity: run the notebook again and save the new link.
+
+**Privacy:** with the Auto or Colab engine your song is uploaded to your own
+Colab session. Use `--engine demucs` or `--engine dsp` to keep everything on
+this computer.
 
 ## Quick start
 
@@ -77,7 +121,9 @@ stemsplit song.mp3 --mode music-voice
 stemsplit song1.mp3 song2.flac -o my_stems   # several songs, custom output folder
 stemsplit song.mp3 --format flac             # FLAC instead of WAV
 stemsplit song.mp3 --bass-cutoff 150         # bass stem only up to 150 Hz
-stemsplit song.mp3 --engine demucs           # AI engine (needs the [ai] extra)
+stemsplit song.mp3 --engine demucs           # AI on this computer only
+stemsplit song.mp3 --engine dsp              # classical, no AI (rough)
+stemsplit --colab-url ""                     # forget the saved Colab link
 stemsplit song.mp3 -q                        # quiet: print only output paths
 stemsplit --help                             # all options
 ```
@@ -163,9 +209,13 @@ vocals. On the demo song this raised the vocal score from 0.7 dB to about 5 dB.
 The masks always add up to exactly 1, which is why the stems always add up to
 the original song.
 
-## Quality: be honest
+## Quality of the classical (DSP) engine: be honest
 
-Classical DSP cannot match modern AI models. Expect:
+Classical DSP cannot match modern AI models. On real songs it often sounds
+poor: each stem is full of flickering scraps of the other instruments ("musical
+noise"), because the method only follows rough clues (does it repeat? is it in
+the centre? is it a sudden hit?) and real mixes break those clues all the time.
+Expect:
 
 - **Bleed:** some hi-hat in the vocals, some voice in "other".
 - **"Watery" artefacts** (musical noise) in quiet stems.
@@ -189,11 +239,12 @@ The demo song is synthetic and cleanly produced, so real songs will score lower.
 For comparison, the Demucs v4 paper reports about 9 dB average SDR on
 MUSDB18-HQ, a benchmark of *real* songs (a harder test than this demo song).
 
-**Good uses:** karaoke or practice tracks, hearing a part more clearly,
-remix experiments, and learning how separation works.
-**For release-quality stems**, use the AI engine.
+The synthetic demo song is built to fit those clues, which is why its scores
+look better than real music sounds. **Use the AI engines (auto, colab, demucs)
+for real songs**; use `dsp` to learn how separation works, or when nothing else
+can run.
 
-## The optional AI engine (Demucs)
+## The AI engine on this computer (Demucs)
 
 ```bash
 pip install ".[ai]"
@@ -203,9 +254,9 @@ stemsplit song.mp3 --engine demucs --mode music-voice
 
 This uses Meta's open-source [Demucs](https://github.com/adefossez/demucs)
 (`htdemucs` model). The first run downloads the model weights (about 80 MB).
-It works without a GPU, but is slow on a CPU: expect a few minutes per song.
-If it isn't installed, stemsplit tells you how to install it instead of
-crashing.
+It uses an NVIDIA GPU automatically when PyTorch's GPU build is installed (see
+Install); on a CPU it is much slower. If it isn't installed, stemsplit tells you
+how to install it instead of crashing, and the Auto engine falls back to DSP.
 
 ## Speed
 
