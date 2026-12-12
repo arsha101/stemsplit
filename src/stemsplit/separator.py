@@ -112,9 +112,12 @@ def compute_masks(
         harmonic_bias=settings.hpss_harmonic_bias,
     )
     # In the bass range, find the kick drum by its sudden bursts instead.
+    # Only the low bins need this (a long median filter is slow), so skip the rest.
     kick_frames = max(3, int(settings.kick_window * sr / cfg.hop) | 1)
-    kick = transient_mask(mag, kick_frames, power=settings.mask_power)
     below = lowpass_mask(freqs, settings.kick_crossover)
+    n_low = int(np.count_nonzero(below[:, 0] > 0))
+    kick = np.zeros_like(percussive)
+    kick[:n_low] = transient_mask(mag[:n_low], kick_frames, power=settings.mask_power)
     percussive = percussive * (1.0 - below) + kick * below
     harmonic = 1.0 - percussive
     low = lowpass_mask(freqs, settings.bass_cutoff)
