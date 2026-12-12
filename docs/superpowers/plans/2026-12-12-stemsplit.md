@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Default install deps only: `numpy`, `scipy`, `soundfile`. Extras: `ui = [gradio]`, `ai = [demucs]`.
-- Stem names: 4-stem `vocals, drums, bass, other`; 2-stem `vocals, accompaniment`.
+- Stem names: 4-stem `vocals, drums, bass, other`; 2-stem "Music & voice" mode `vocals, music`.
 - Audio arrays are `float32`, shape `(channels, samples)` everywhere inside the package.
 - Default STFT: `n_fft=2048`, `hop=512`, Hann window; default bass cutoff 200 Hz.
 - License MIT; src layout; console scripts `stemsplit` and `stemsplit-ui`.

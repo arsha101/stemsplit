@@ -13,7 +13,7 @@ want to learn how non-AI separation works.
 ## Goals
 
 - Separate a stereo or mono song (WAV/FLAC/OGG/MP3, other formats through
-  ffmpeg) into 4 stems, or into 2 stems (vocals + accompaniment).
+  ffmpeg) into 4 stems, or into 2 stems — the "Music & voice" mode (vocals + music), requested by the owner mid-build.
 - The stems sum back to the original mix (no energy is lost or invented).
 - Command line tool `stemsplit`, plus an optional local web page (Gradio).
 - Optional AI engine (Demucs), installed only on request
@@ -65,13 +65,20 @@ Package layout: `src/stemsplit/`
   [--format wav|flac] [--bass-cutoff HZ] ...`.
 - `webui.py` — Gradio page (extra `[ui]`), `stemsplit-ui` command.
 
-Stem recipe (masks multiply, then normalise):
+Stem recipe (as built; masks sum to 1 by construction):
 
-- percussive P, harmonic H from HPSS
-- vocal-likeness V = REPET-SIM foreground mask × centre cue (stereo) on the
-  harmonic part, limited to the vocal band (~100 Hz–8 kHz)
-- drums = P × (1 − V) · bass = H × (1 − V) × lowpass(cutoff)
-- vocals = V × (H + small share of P for consonants) · other = rest
+- vocal-likeness V = REPET-SIM foreground × centre cue × vocal band
+  (120 Hz–8 kHz). On stereo input, REPET-SIM compares frames using the
+  spectrogram with the centred vocal band turned down, so a sung note that
+  recurs is not mistaken for repeating backing (builder's call, found while
+  measuring: it raised vocal SDR on the demo song from 0.7 dB to ~5 dB).
+- percussive P from HPSS above 300 Hz; below 300 Hz, P comes from a
+  transient detector (energy burst vs 1 s median), because a kick drum
+  covers too few bins for the frequency-direction median. H = 1 − P.
+- vocals = V · drums = (1 − V) P · bass = (1 − V) H lowpass(cutoff) ·
+  other = (1 − V) H (1 − lowpass). Music & voice mode: vocals = V, music = 1 − V.
+- Quality is checked with SDR against a synthetic demo song with known stems
+  (`stemsplit.demo`), with per-stem minimums in the tests.
 
 ## Constraints
 
