@@ -18,7 +18,7 @@ def song(tmp_path_factory):
 
 def test_four_stems_into_new_folder(song, tmp_path, capsys):
     out_dir = tmp_path / "new" / "dir"
-    assert main([str(song), "-o", str(out_dir), "--quiet"]) == 0
+    assert main([str(song), "-o", str(out_dir), "-e", "dsp", "--quiet"]) == 0
     folder = out_dir / "my song"
     names = sorted(p.name for p in folder.iterdir())
     assert names == ["bass.wav", "drums.wav", "other.wav", "vocals.wav"]
@@ -28,7 +28,7 @@ def test_four_stems_into_new_folder(song, tmp_path, capsys):
 
 
 def test_music_voice_mode(song, tmp_path):
-    assert main([str(song), "-o", str(tmp_path), "--mode", "music-voice", "-q"]) == 0
+    assert main([str(song), "-o", str(tmp_path), "--mode", "music-voice", "-e", "dsp", "-q"]) == 0
     names = sorted(p.name for p in (tmp_path / "my song").iterdir())
     assert names == ["music.wav", "vocals.wav"]
     mix, _ = load_audio(song)
@@ -38,13 +38,13 @@ def test_music_voice_mode(song, tmp_path):
 
 
 def test_flac_output(song, tmp_path):
-    assert main([str(song), "-o", str(tmp_path), "--format", "flac", "-q"]) == 0
+    assert main([str(song), "-o", str(tmp_path), "--format", "flac", "-e", "dsp", "-q"]) == 0
     assert (tmp_path / "my song" / "vocals.flac").exists()
 
 
 def test_several_inputs(song, tmp_path):
     other = save_audio(tmp_path / "second.wav", load_audio(song)[0][:, :SR], SR)
-    assert main([str(song), str(other), "-o", str(tmp_path / "out"), "-q"]) == 0
+    assert main([str(song), str(other), "-o", str(tmp_path / "out"), "-e", "dsp", "-q"]) == 0
     assert (tmp_path / "out" / "my song" / "drums.wav").exists()
     assert (tmp_path / "out" / "second" / "drums.wav").exists()
 
@@ -77,3 +77,24 @@ def test_version(capsys):
         main(["--version"])
     assert exc.value.code == 0
     assert "0.1.0" in capsys.readouterr().out
+
+
+def test_colab_url_can_be_saved_on_its_own(capsys):
+    from stemsplit.config import get_colab_url
+
+    assert main(["--colab-url", "abc.gradio.live"]) == 0
+    assert get_colab_url() == "https://abc.gradio.live/"
+    assert "Colab link saved" in capsys.readouterr().err
+
+
+def test_colab_engine_without_link_exits_2(song, tmp_path, capsys):
+    assert main([str(song), "-o", str(tmp_path), "-e", "colab", "-q"]) == 2
+    assert "Colab link" in capsys.readouterr().err
+
+
+def test_auto_without_colab_link_says_where_it_ran(song, tmp_path, capsys, monkeypatch):
+    monkeypatch.setitem(sys.modules, "demucs", None)  # keep the test fast: no AI
+    assert main([str(song), "-o", str(tmp_path), "--colab-url", "", "--mode", "music-voice"]) == 0
+    err = capsys.readouterr().err
+    assert "Colab link removed" in err
+    assert "Separated on laptop (dsp)" in err

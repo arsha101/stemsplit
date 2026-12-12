@@ -9,7 +9,9 @@ from pathlib import Path
 
 from stemsplit import __version__
 from stemsplit.audio import SUPPORTED_OUTPUT_FORMATS, load_audio, save_audio
+from stemsplit.config import set_colab_url
 from stemsplit.engines import ENGINES, EngineUnavailableError, get_engine
+from stemsplit.engines.remote import RemoteUnavailableError
 
 MODES = {"four-stems": 4, "music-voice": 2}
 
@@ -18,7 +20,10 @@ examples:
   stemsplit song.mp3                      vocals, drums, bass, other -> ./separated/song/
   stemsplit song.mp3 --mode music-voice   Music & voice: vocals + music (karaoke track)
   stemsplit *.wav -o stems --format flac  several songs, FLAC output
-  stemsplit song.mp3 --engine demucs      AI engine (needs: pip install "stemsplit[ai]")
+  stemsplit song.mp3 --colab-url https://xxxx.gradio.live
+                                          use (and remember) your Google Colab session
+  stemsplit song.mp3 --engine demucs      AI on this computer only
+  stemsplit song.mp3 --engine dsp         classical signal processing (no AI, rough)
   stemsplit --make-demo demo.wav          make a copyright-free test song
 """
 
@@ -27,7 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="stemsplit",
         description="Split songs into stems (vocals, drums, bass, other) or into "
-        "music & voice, using classical signal processing by default.",
+        "music & voice with the Demucs AI model, on Google Colab's GPU when a Colab "
+        "link is saved and on this computer otherwise.",
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -50,8 +56,16 @@ def build_parser() -> argparse.ArgumentParser:
         "-e",
         "--engine",
         choices=ENGINES,
-        default="dsp",
-        help="dsp: classical signal processing (default); demucs: optional AI model",
+        default="auto",
+        help="auto (default): Colab GPU if available, else this computer; "
+        "colab: Colab only; demucs: AI on this computer; dsp: classical, no AI",
+    )
+    parser.add_argument(
+        "--colab-url",
+        metavar="URL",
+        default=None,
+        help="link printed by the stemsplit Colab notebook; saved for next time "
+        '(use "" to forget it)',
     )
     parser.add_argument(
         "-f",
@@ -103,8 +117,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if args.colab_url is not None:
+        saved = set_colab_url(args.colab_url)
+        if not args.quiet:
+            print(f"Colab link saved: {saved}" if saved else "Colab link removed", file=sys.stderr)
+
     if args.make_demo is not None:
         return _make_demo(args.make_demo, args.quiet)
+    if not args.inputs and args.colab_url is not None:
+        return 0  # only saving the link
     if not args.inputs:
         parser.print_usage(sys.stderr)
         print("stemsplit: error: give at least one audio file", file=sys.stderr)
@@ -138,9 +159,13 @@ def main(argv: list[str] | None = None) -> int:
         start = time.perf_counter()
         try:
             result = engine.separate(audio, sr, stems=stems, progress=progress)
-        except EngineUnavailableError as err:
+        except (EngineUnavailableError, RemoteUnavailableError) as err:
             print(f"stemsplit: error: {err}", file=sys.stderr)
             return 2
+        used = getattr(engine, "used", "")
+        if used and not args.quiet:
+            note = f" (Colab not used: {engine.note})" if used != "colab" and engine.note else ""
+            print(f"Separated on {used}{note}", file=sys.stderr)
 
         folder = args.output / path.stem
         for name, stem in result.items():
