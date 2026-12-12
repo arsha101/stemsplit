@@ -91,10 +91,21 @@ pip install ".[ui]"
 stemsplit-ui
 ```
 
-Then open <http://127.0.0.1:7860>, upload a song, choose **Vocals, drums,
-bass, other** or **Music & voice**, and press **Separate**. You can play each
-stem in the page and download them all. Everything runs on your own computer.
-Use `stemsplit-ui --port 8000` to change the port.
+Your browser opens <http://127.0.0.1:7860> by itself. Upload a song, choose
+**Vocals, drums, bass, other** or **Music & voice**, and press **Separate**.
+You can play each stem in the page and download them all. Everything runs on
+your own computer.
+
+**Keep the window where stemsplit is running open while you use the page.**
+Closing it stops stemsplit, and the page then shows "Connection errored out".
+Starting stemsplit again while it's already running just opens the page.
+
+**On Windows you can simply double-click `Start stemsplit.bat`** in the project
+folder. You can also make a desktop shortcut to it: right-click it, then
+*Send to → Desktop (create shortcut)*.
+
+Options: `stemsplit-ui --port 8000` (another port), `--no-browser` (don't
+open the browser).
 
 ### Python
 
