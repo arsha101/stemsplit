@@ -33,7 +33,7 @@ stemsplit = "stemsplit.cli:main"
 stemsplit-ui = "stemsplit.webui:main"
 
 [project.urls]
-Homepage = "https://github.com/OWNER/stemsplit"
+Homepage = "https://github.com/arsha101/stemsplit"
 
 [tool.setuptools.packages.find]
 where = ["src"]

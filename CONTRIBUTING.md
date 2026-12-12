@@ -5,7 +5,7 @@ Thanks for helping! Bug reports, ideas and pull requests are all welcome.
 ## Set up
 
 ```bash
-git clone https://github.com/OWNER/stemsplit.git
+git clone https://github.com/arsha101/stemsplit.git
 cd stemsplit
 python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
