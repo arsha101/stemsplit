@@ -51,6 +51,88 @@ def test_build_app_without_gradio_gives_hint(monkeypatch):
         webui.build_app()
 
 
+@pytest.fixture
+def fake_server():
+    """A tiny local HTTP server whose /config returns a chosen title."""
+    import http.server
+    import json
+    import threading
+
+    state = {"title": "stemsplit"}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({"title": state["title"]}).encode()
+            self.send_response(200 if self.path == "/config" else 404)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server.server_address[1], state
+    server.shutdown()
+
+
+def test_parser_defaults_open_the_browser():
+    from stemsplit import webui
+
+    args = webui.build_parser().parse_args([])
+    assert args.port == 7860 and args.host == "127.0.0.1" and not args.no_browser
+    assert webui.build_parser().parse_args(["--no-browser"]).no_browser
+
+
+def test_detects_running_stemsplit(fake_server):
+    from stemsplit import webui
+
+    port, state = fake_server
+    assert webui.is_stemsplit_running("127.0.0.1", port)
+    state["title"] = "some other app"
+    assert not webui.is_stemsplit_running("127.0.0.1", port)
+
+
+def test_nothing_running_on_a_free_port():
+    import socket
+
+    from stemsplit import webui
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    assert not webui.is_stemsplit_running("127.0.0.1", port)
+
+
+def test_main_opens_existing_page_instead_of_crashing(fake_server, monkeypatch, capsys):
+    from stemsplit import webui
+
+    port, _ = fake_server
+    opened = []
+    monkeypatch.setattr(webui.webbrowser, "open", opened.append)
+    monkeypatch.setattr(webui, "build_app", lambda: pytest.fail("must not start a second copy"))
+    assert webui.main(["--port", str(port)]) == 0
+    assert opened == [f"http://127.0.0.1:{port}/"]
+    assert "already running" in capsys.readouterr().out
+
+
+def test_main_uses_another_port_when_taken_by_other_app(fake_server, monkeypatch):
+    from stemsplit import webui
+
+    port, state = fake_server
+    state["title"] = "some other app"
+    launched = {}
+
+    class FakeApp:
+        def launch(self, **kwargs):
+            launched.update(kwargs)
+
+    monkeypatch.setattr(webui, "build_app", FakeApp)
+    assert webui.main(["--port", str(port), "--no-browser"]) == 0
+    assert launched["server_port"] != port
+    assert launched["inbrowser"] is False
+
+
 @pytest.mark.skipif(importlib.util.find_spec("gradio") is None, reason="gradio not installed")
 def test_build_app_with_gradio():
     from stemsplit import webui

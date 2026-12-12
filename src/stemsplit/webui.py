@@ -10,7 +10,11 @@ Needs the ``ui`` extra: ``pip install "stemsplit[ui]"``.
 from __future__ import annotations
 
 import argparse
+import json
+import socket
 import tempfile
+import urllib.request
+import webbrowser
 from pathlib import Path
 
 from stemsplit.audio import load_audio, save_audio
@@ -112,22 +116,79 @@ def build_app():
     return app
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="stemsplit-ui", description="Open the stemsplit web page."
     )
     parser.add_argument("--host", default="127.0.0.1", help="address to listen on")
     parser.add_argument("--port", type=int, default=7860, help="port (default 7860)")
     parser.add_argument(
+        "--no-browser", action="store_true", help="don't open the page in a browser"
+    )
+    parser.add_argument(
         "--share", action="store_true", help="also create a temporary public Gradio link"
     )
-    args = parser.parse_args(argv)
+    return parser
+
+
+def _url(host: str, port: int) -> str:
+    shown = "127.0.0.1" if host in ("0.0.0.0", "") else host
+    return f"http://{shown}:{port}/"
+
+
+def is_stemsplit_running(host: str, port: int) -> bool:
+    """True if a stemsplit page is already being served at ``host:port``."""
+    try:
+        with urllib.request.urlopen(_url(host, port) + "config", timeout=2) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace")).get("title") == "stemsplit"
+    except (OSError, ValueError):
+        return False
+
+
+def _port_is_free(host: str, port: int) -> bool:
+    with socket.socket() as s:
+        try:
+            s.bind((host, port))
+        except OSError:
+            return False
+    return True
+
+
+def _free_port(host: str) -> int:
+    with socket.socket() as s:
+        s.bind((host, 0))
+        return s.getsockname()[1]
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    port = args.port
+
+    if is_stemsplit_running(args.host, port):
+        url = _url(args.host, port)
+        print(f"stemsplit is already running at {url} - opening it in your browser.")
+        if not args.no_browser:
+            webbrowser.open(url)
+        return 0
+    if not _port_is_free(args.host, port):
+        port = _free_port(args.host)
+        print(f"Port {args.port} is used by another program; using port {port} instead.")
+
     try:
         app = build_app()
     except ImportError as err:
         print(err)
         return 2
-    app.launch(server_name=args.host, server_port=args.port, share=args.share)
+    print(
+        f"Starting stemsplit at {_url(args.host, port)}\n"
+        "Keep this window open while you use the page. Close it to stop stemsplit."
+    )
+    app.launch(
+        server_name=args.host,
+        server_port=port,
+        share=args.share,
+        inbrowser=not args.no_browser,
+    )
     return 0
 
 
