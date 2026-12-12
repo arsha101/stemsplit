@@ -34,6 +34,10 @@ ENGINE_LABELS = {
     "Classical DSP (no AI, rough)": "dsp",
 }
 ALL_STEMS = ("vocals", "drums", "bass", "other", "music")
+COLAB_NOTEBOOK = (
+    "https://colab.research.google.com/github/arsha101/stemsplit/blob/main/"
+    "notebooks/stemsplit_colab.ipynb"
+)
 WHERE = {
     "colab": "Google Colab's GPU",
     "laptop (demucs)": "this laptop (Demucs AI)",
@@ -172,7 +176,8 @@ def build_app():
                 status = gr.Markdown()
                 with gr.Accordion("Google Colab (free GPU)", open=False):
                     gr.Markdown(
-                        "1. Open the stemsplit Colab notebook and press **Run all**.\n"
+                        "1. [Open the stemsplit Colab notebook](" + COLAB_NOTEBOOK + ") "
+                        "and click **Runtime → Run all**.\n"
                         "2. Copy the `https://....gradio.live` link it prints.\n"
                         "3. Paste it here and press **Save link**."
                     )
