@@ -1,6 +1,6 @@
 # stemsplit
 
-[![CI](https://github.com/OWNER/stemsplit/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/stemsplit/actions/workflows/ci.yml)
+[![CI](https://github.com/arsha101/stemsplit/actions/workflows/ci.yml/badge.svg)](https://github.com/arsha101/stemsplit/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -36,7 +36,7 @@ You need **Python 3.10 or newer** ([python.org](https://www.python.org/downloads
 
 ```bash
 # 1. Get the code
-git clone https://github.com/OWNER/stemsplit.git
+git clone https://github.com/arsha101/stemsplit.git
 cd stemsplit
 
 # 2. (Recommended) create a virtual environment
@@ -53,7 +53,7 @@ pip install ".[ai]"      # + the Demucs AI engine (large: PyTorch, ~2 GB)
 Or install straight from GitHub without cloning:
 
 ```bash
-pip install "stemsplit @ git+https://github.com/OWNER/stemsplit.git"
+pip install "stemsplit @ git+https://github.com/arsha101/stemsplit.git"
 ```
 
 ## Quick start
