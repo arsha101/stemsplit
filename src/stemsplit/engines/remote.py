@@ -58,12 +58,14 @@ class ColabEngine:
         url: str | None = None,
         remote_engine: str = "demucs",
         max_queue: int = 1,
+        queue_wait: float = 5.0,
         connect_timeout: float = 20.0,
         timeout: float = 900.0,
     ) -> None:
         self.url = url
         self.remote_engine = remote_engine
         self.max_queue = max_queue
+        self.queue_wait = queue_wait
         self.connect_timeout = connect_timeout
         self.timeout = timeout
 
@@ -92,7 +94,14 @@ class ColabEngine:
     ) -> dict[str, np.ndarray]:
         if stems not in (2, 4):
             raise ValueError(f"stems must be 2 or 4, got {stems!r}")
-        report = progress or _noop
+        outer = progress or _noop
+        last = {"message": None}
+
+        def report(fraction: float, message: str) -> None:  # skip repeated messages
+            if message != last["message"]:
+                last["message"] = message
+                outer(fraction, message)
+
         url = self.url or get_colab_url()
         if not url:
             raise RemoteUnavailableError(
@@ -113,16 +122,26 @@ class ColabEngine:
                 handle_file(str(song)), stems, self.remote_engine, api_name=REMOTE_API
             )
             start = time.monotonic()
+            queued_since = None
             while not job.done():
                 status = job.status()
                 if status.code == Status.QUEUE_FULL:
                     job.cancel()
                     raise RemoteBusyError("the Colab queue is full")
                 if status.code == Status.IN_QUEUE:
+                    # Gradio's rank leaves out the song being processed, so also
+                    # give up when we have simply been waiting too long.
+                    queued_since = queued_since or time.monotonic()
+                    waited = time.monotonic() - queued_since
                     if too_busy(status.rank, status.queue_size, self.max_queue):
                         job.cancel()
                         raise RemoteBusyError(
-                            f"Colab is busy ({status.rank} job(s) ahead of yours)"
+                            f"Colab is busy ({status.rank + 1} other song(s) ahead of yours)"
+                        )
+                    if waited > self.queue_wait:
+                        job.cancel()
+                        raise RemoteBusyError(
+                            f"Colab is busy with another song (waited {waited:.0f} s)"
                         )
                     report(0.1, "Waiting for Colab")
                 elif status.code in (Status.PROCESSING, Status.PROGRESS, Status.ITERATING):
