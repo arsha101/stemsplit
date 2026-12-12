@@ -10,6 +10,7 @@ Needs the ``ui`` extra: ``pip install "stemsplit[ui]"``.
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import socket
 import tempfile
@@ -77,7 +78,13 @@ def build_app():
         ]
         return [*players, [str(p) for p in paths]]
 
-    with gr.Blocks(title="stemsplit") as app:
+    # Blue accents (buttons, selected options, progress bars).
+    theme = gr.themes.Default(primary_hue="blue", secondary_hue="blue")
+    blocks_options = {"title": "stemsplit"}
+    if _accepts(gr.Blocks.__init__, "theme"):  # Gradio < 6 sets the theme here
+        blocks_options["theme"] = theme
+
+    with gr.Blocks(**blocks_options) as app:
         gr.Markdown(
             "# stemsplit\n"
             "Split a song into **vocals, drums, bass and other**, or into "
@@ -113,7 +120,13 @@ def build_app():
 
         mode.change(show_players, inputs=mode, outputs=players)
         button.click(on_separate, inputs=[song, mode, engine], outputs=[*players, files])
+    app.stemsplit_theme = theme
     return app
+
+
+def _accepts(func, name: str) -> bool:
+    """True if ``func`` has a parameter called ``name``."""
+    return name in inspect.signature(func).parameters
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -183,11 +196,16 @@ def main(argv: list[str] | None = None) -> int:
         f"Starting stemsplit at {_url(args.host, port)}\n"
         "Keep this window open while you use the page. Close it to stop stemsplit."
     )
+    launch_options = {}
+    theme = getattr(app, "stemsplit_theme", None)
+    if theme is not None and _accepts(app.launch, "theme"):  # Gradio 6+ sets it here
+        launch_options["theme"] = theme
     app.launch(
         server_name=args.host,
         server_port=port,
         share=args.share,
         inbrowser=not args.no_browser,
+        **launch_options,
     )
     return 0
 

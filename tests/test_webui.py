@@ -139,3 +139,31 @@ def test_build_app_with_gradio():
 
     app = webui.build_app()
     assert app is not None
+
+
+@pytest.mark.skipif(importlib.util.find_spec("gradio") is None, reason="gradio not installed")
+def test_page_uses_a_blue_theme():
+    from stemsplit import webui
+
+    theme = webui.build_app().stemsplit_theme
+    blue_500 = "#3b82f6"
+    assert theme.primary_500 == blue_500
+    assert theme.secondary_500 == blue_500
+
+
+def test_main_passes_theme_to_launch_when_supported(monkeypatch):
+    from stemsplit import webui
+
+    launched = {}
+
+    class FakeApp:
+        stemsplit_theme = "blue-theme"
+
+        def launch(self, server_name, server_port, share, inbrowser, theme=None):
+            launched["theme"] = theme
+
+    monkeypatch.setattr(webui, "build_app", FakeApp)
+    monkeypatch.setattr(webui, "is_stemsplit_running", lambda host, port: False)
+    monkeypatch.setattr(webui, "_port_is_free", lambda host, port: True)
+    assert webui.main(["--no-browser"]) == 0
+    assert launched["theme"] == "blue-theme"
