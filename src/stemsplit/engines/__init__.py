@@ -1,9 +1,12 @@
 """Separation engines.
 
-* ``dsp`` (default): classical signal processing, no AI, light dependencies.
-* ``demucs`` (optional): Meta's Demucs neural network. Needs
+* ``auto`` (default): Google Colab's GPU if a Colab link is set and Colab
+  answers in time; otherwise this computer (Demucs if installed, else DSP).
+* ``colab``: only Google Colab (see ``notebooks/stemsplit_colab.ipynb``).
+* ``demucs``: Meta's Demucs neural network on this computer. Needs
   ``pip install "stemsplit[ai]"`` (PyTorch, about 2 GB) and downloads model
   weights on first use.
+* ``dsp``: classical signal processing, no AI, light dependencies.
 
 Every engine has the same method::
 
@@ -17,7 +20,7 @@ from typing import Protocol
 
 import numpy as np
 
-ENGINES = ("dsp", "demucs")
+ENGINES = ("auto", "colab", "demucs", "dsp")
 
 ProgressFn = Callable[[float, str], None]
 
@@ -40,6 +43,10 @@ def get_engine(name: str, **options: object) -> Engine:
         from stemsplit.engines.dsp import DSPEngine
 
         return DSPEngine(**options)
+    if name in ("auto", "colab"):
+        from stemsplit.engines.remote import AutoEngine, ColabEngine
+
+        return (AutoEngine if name == "auto" else ColabEngine)(**options)
     if name == "demucs":
         from stemsplit.engines.demucs_engine import DemucsEngine
 
