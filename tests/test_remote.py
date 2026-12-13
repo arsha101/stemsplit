@@ -44,7 +44,13 @@ def fake_colab():
 
     app = build_app()
     port = _free_port()
-    app.launch(server_name="127.0.0.1", server_port=port, prevent_thread_lock=True, quiet=True)
+    app.launch(
+        server_name="127.0.0.1",
+        server_port=port,
+        prevent_thread_lock=True,
+        quiet=True,
+        show_error=True,
+    )
     yield f"http://127.0.0.1:{port}/"
     app.close()
 
