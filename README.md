@@ -15,7 +15,7 @@ It has five engines:
 | Engine | Where it runs | Quality |
 |---|---|---|
 | **auto** (default) | Your Google Colab session's GPU; if Colab is busy, stopped or not set up, **this computer** (best AI, then Demucs, then DSP: whichever is installed and fits in memory) | best |
-| **colab** | Only Google Colab | best |
+| **colab** | Only Google Colab, with the same best AI models as roformer | best (fastest) |
 | **roformer** | Only this computer: MelBand Roformer for Music & voice, BS-Roformer SW for four stems | best (slower on a laptop) |
 | **demucs** | Only this computer: Meta's Demucs `htdemucs` | good, fast |
 | **dsp** | This computer, classical signal processing (HPSS, REPET-SIM, stereo cue) | rough: audible bleed and "watery" noise |

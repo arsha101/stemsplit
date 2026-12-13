@@ -29,10 +29,10 @@ MODE_LABELS = {
     "Music & voice (2 stems)": 2,
 }
 ENGINE_LABELS = {
-    "Auto: Google Colab GPU, else this laptop (best AI)": "auto",
-    "Google Colab GPU only": "colab",
-    "This laptop only (best AI, slower)": "roformer",
-    "This laptop, fast AI (Demucs, lower quality)": "demucs",
+    "Auto: best AI on Google Colab, else on this laptop": "auto",
+    "Google Colab only (best AI, fastest)": "colab",
+    "This laptop only (best AI, slower than Colab)": "roformer",
+    "This laptop, quick AI (Demucs, lower quality)": "demucs",
     "Classical DSP (no AI, rough)": "dsp",
 }
 QUALITY_LABELS = {
@@ -45,7 +45,7 @@ COLAB_NOTEBOOK = (
     "notebooks/stemsplit_colab.ipynb"
 )
 WHERE = {
-    "colab": "Google Colab's GPU",
+    "colab": "Google Colab's GPU (best AI)",
     "laptop (roformer)": "this laptop (best AI)",
     "roformer": "this laptop (best AI)",
     "laptop (demucs)": "this laptop (Demucs AI)",
