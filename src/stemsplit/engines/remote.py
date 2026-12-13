@@ -56,7 +56,7 @@ class ColabEngine:
     def __init__(
         self,
         url: str | None = None,
-        remote_engine: str = "demucs",
+        remote_engine: str = "roformer",
         max_queue: int = 1,
         queue_wait: float = 5.0,
         connect_timeout: float = 20.0,
@@ -119,7 +119,11 @@ class ColabEngine:
             from gradio_client.utils import Status
 
             report(0.05, "Uploading the song to Colab")
-            song = save_audio(Path(tmp) / "song", audio, sr, fmt="flac")
+            # FLAC can't hold peaks above 1.0: turn loud songs down for the trip
+            # and the stems back up afterwards, so nothing is cut off.
+            peak = float(np.abs(audio).max()) if audio.size else 0.0
+            gain = peak if peak > 1.0 else 1.0
+            song = save_audio(Path(tmp) / "song", audio / gain, sr, fmt="flac")
             job = client.submit(
                 handle_file(str(song)), stems, self.remote_engine, api_name=REMOTE_API
             )
@@ -158,7 +162,8 @@ class ColabEngine:
                 raise RemoteUnavailableError(f"Colab could not separate the song: {err}") from err
 
             report(0.9, "Downloading the stems from Colab")
-            return self._collect(files, stems, sr, channels, length)
+            stems_out = self._collect(files, stems, sr, channels, length)
+            return {name: stem * gain for name, stem in stems_out.items()}
 
     @staticmethod
     def _collect(files, stems: int, sr: int, channels: int, length: int) -> dict[str, np.ndarray]:
@@ -185,18 +190,23 @@ class ColabEngine:
 
 
 class AutoEngine:
-    """Colab first; on this computer (Demucs, then classical DSP) if Colab can't be used.
+    """Colab first; this computer if Colab can't be used (Roformer, then Demucs, then DSP).
 
     After :meth:`separate`, ``used`` says where it ran (``"colab"``,
-    ``"laptop (demucs)"`` or ``"laptop (dsp)"``) and ``note`` says why
-    Colab was skipped, if it was.
+    ``"laptop (roformer)"``, ``"laptop (demucs)"`` or ``"laptop (dsp)"``) and
+    ``note`` says why Colab (or a better engine) was skipped, if it was.
     """
 
     name = "auto"
 
-    def __init__(self, url: str | None = None, fallback: str = "demucs", **colab_options) -> None:
+    def __init__(
+        self,
+        url: str | None = None,
+        fallback: str | tuple[str, ...] = ("roformer", "demucs"),
+        **colab_options,
+    ) -> None:
         self.colab = ColabEngine(url=url, **colab_options)
-        self.fallback = fallback
+        self.fallback = (fallback,) if isinstance(fallback, str) else tuple(fallback)
         self.used = ""
         self.note = ""
 
@@ -215,11 +225,11 @@ class AutoEngine:
             self.note = str(err)
             report(0.0, f"Colab not used ({err}); separating on this laptop instead")
 
-        for name in dict.fromkeys([self.fallback, "dsp"]):
+        for name in dict.fromkeys([*self.fallback, "dsp"]):
             try:
                 result = get_engine(name).separate(audio, sr, stems=stems, progress=report)
             except EngineUnavailableError as err:
-                self.note += f"; {name} not installed"
+                self.note += f"; {name} could not run"
                 report(0.0, f"{err} - trying the next option")
                 continue
             self.used = f"laptop ({name})"

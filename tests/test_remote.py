@@ -3,6 +3,7 @@ import socket
 
 import numpy as np
 import pytest
+from helpers import hide_packages
 
 from stemsplit import config
 from stemsplit.demo import make_demo_song
@@ -66,7 +67,7 @@ def test_colab_link_is_saved_and_cleaned(monkeypatch):
 
 
 def test_engine_names_include_colab_and_auto():
-    assert ENGINES == ("auto", "colab", "demucs", "dsp")
+    assert ENGINES == ("auto", "colab", "roformer", "demucs", "dsp")
     assert isinstance(get_engine("colab"), ColabEngine)
     assert isinstance(get_engine("auto"), AutoEngine)
 
@@ -141,11 +142,10 @@ def test_auto_prefers_colab_when_available(fake_colab, song):
     assert engine.used == "colab"
 
 
-def test_auto_without_demucs_ends_with_dsp(song, monkeypatch):
-    import sys
+def test_auto_without_ai_packages_ends_with_dsp(song, monkeypatch):
 
-    monkeypatch.setitem(sys.modules, "demucs", None)
-    engine = AutoEngine()  # no Colab link, Demucs "not installed"
+    hide_packages(monkeypatch, "audio_separator", "demucs")
+    engine = AutoEngine()  # no Colab link, neither AI package "installed"
     out = engine.separate(song, SR, stems=2)
     assert engine.used == "laptop (dsp)"
     assert set(out) == {"vocals", "music"}
@@ -226,3 +226,13 @@ def test_auto_with_a_notebook_address_uses_the_laptop():
     engine.separate(mix, SR, stems=2)
     assert engine.used == "laptop (dsp)"
     assert "gradio.live" in engine.note
+
+
+@needs_gradio
+def test_colab_keeps_peaks_louder_than_full_scale(fake_colab, song):
+    """FLAC can't hold peaks above 1.0, so the trip to Colab must not cut them off."""
+    loud = song * (1.6 / np.abs(song).max())
+    out = ColabEngine(url=fake_colab, remote_engine="dsp").separate(loud, SR, stems=2)
+    total = out["vocals"] + out["music"]
+    assert np.abs(total).max() > 1.5
+    assert sdr(loud, total) > 40.0

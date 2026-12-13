@@ -7,6 +7,8 @@ GPU. Install it with ``pip install "stemsplit[ai]"``.
 
 from __future__ import annotations
 
+import random
+
 import numpy as np
 
 from stemsplit.audio import resample
@@ -103,13 +105,20 @@ class DemucsEngine:
                     progress=False,
                 )[0]
 
+        # Demucs shifts the song by a random amount; a fixed seed makes every run
+        # give the same result (on Colab and on the laptop alike).
+        state = random.getstate()
+        random.seed(0)
         try:
             sources = run(device)
         except torch.cuda.OutOfMemoryError:
             # Small laptop GPUs (e.g. 4 GB) can run out of memory: use the CPU.
             torch.cuda.empty_cache()
             report(0.1, "GPU memory full - continuing on the processor (slower)")
+            random.seed(0)
             sources = run("cpu")
+        finally:
+            random.setstate(state)
         sources = (sources * std + mean).cpu().numpy()
 
         report(0.9, "Resampling stems")

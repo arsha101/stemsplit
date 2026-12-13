@@ -1,7 +1,6 @@
-import sys
-
 import numpy as np
 import pytest
+from helpers import hide_packages
 
 from stemsplit.audio import load_audio, save_audio
 from stemsplit.cli import main
@@ -55,7 +54,7 @@ def test_missing_input_exits_2(tmp_path, capsys):
 
 
 def test_demucs_not_installed_gives_install_hint(song, tmp_path, capsys, monkeypatch):
-    monkeypatch.setitem(sys.modules, "demucs", None)  # make `import demucs` fail
+    hide_packages(monkeypatch, "demucs")  # make `import demucs` fail
     assert main([str(song), "-o", str(tmp_path), "--engine", "demucs", "-q"]) == 2
     assert 'pip install "stemsplit[ai]"' in capsys.readouterr().err
 
@@ -93,7 +92,7 @@ def test_colab_engine_without_link_exits_2(song, tmp_path, capsys):
 
 
 def test_auto_without_colab_link_says_where_it_ran(song, tmp_path, capsys, monkeypatch):
-    monkeypatch.setitem(sys.modules, "demucs", None)  # keep the test fast: no AI
+    hide_packages(monkeypatch, "audio_separator", "demucs")  # keep the test fast: no AI
     assert main([str(song), "-o", str(tmp_path), "--colab-url", "", "--mode", "music-voice"]) == 0
     err = capsys.readouterr().err
     assert "Colab link removed" in err
