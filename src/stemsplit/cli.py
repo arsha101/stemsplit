@@ -22,7 +22,8 @@ examples:
   stemsplit *.wav -o stems --format flac  several songs, FLAC output
   stemsplit song.mp3 --colab-url https://xxxx.gradio.live
                                           use (and remember) your Google Colab session
-  stemsplit song.mp3 --engine demucs      AI on this computer only
+  stemsplit song.mp3 --engine roformer    best AI, on this computer only
+  stemsplit song.mp3 --engine demucs      faster AI, on this computer only
   stemsplit song.mp3 --engine dsp         classical signal processing (no AI, rough)
   stemsplit --make-demo demo.wav          make a copyright-free test song
 """
@@ -32,7 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="stemsplit",
         description="Split songs into stems (vocals, drums, bass, other) or into "
-        "music & voice with the Demucs AI model, on Google Colab's GPU when a Colab "
+        "music & voice with the best free AI models (Roformer), on Google Colab's GPU when a Colab "
         "link is saved and on this computer otherwise.",
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -58,7 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
         choices=ENGINES,
         default="auto",
         help="auto (default): Colab GPU if available, else this computer; "
-        "colab: Colab only; demucs: AI on this computer; dsp: classical, no AI",
+        "colab: Colab only; roformer: best AI on this computer; "
+        "demucs: faster AI on this computer; dsp: classical, no AI",
     )
     parser.add_argument(
         "--colab-url",

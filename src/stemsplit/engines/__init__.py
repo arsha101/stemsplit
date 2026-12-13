@@ -1,11 +1,14 @@
 """Separation engines.
 
 * ``auto`` (default): Google Colab's GPU if a Colab link is set and Colab
-  answers in time; otherwise this computer (Demucs if installed, else DSP).
+  answers in time; otherwise this computer (Roformer, then Demucs, then DSP,
+  whichever is installed and fits).
 * ``colab``: only Google Colab (see ``notebooks/stemsplit_colab.ipynb``).
-* ``demucs``: Meta's Demucs neural network on this computer. Needs
-  ``pip install "stemsplit[ai]"`` (PyTorch, about 2 GB) and downloads model
-  weights on first use.
+* ``roformer``: the best-quality AI models on this computer (MelBand Roformer
+  for Music & voice, BS-Roformer SW for four stems). Install with
+  ``stemsplit-install-ai``.
+* ``demucs``: Meta's Demucs neural network on this computer: faster, lower
+  quality. Needs ``pip install "stemsplit[ai]"``.
 * ``dsp``: classical signal processing, no AI, light dependencies.
 
 Every engine has the same method::
@@ -20,7 +23,7 @@ from typing import Protocol
 
 import numpy as np
 
-ENGINES = ("auto", "colab", "demucs", "dsp")
+ENGINES = ("auto", "colab", "roformer", "demucs", "dsp")
 
 ProgressFn = Callable[[float, str], None]
 
@@ -47,6 +50,10 @@ def get_engine(name: str, **options: object) -> Engine:
         from stemsplit.engines.remote import AutoEngine, ColabEngine
 
         return (AutoEngine if name == "auto" else ColabEngine)(**options)
+    if name == "roformer":
+        from stemsplit.engines.roformer import RoformerEngine
+
+        return RoformerEngine(**options)
     if name == "demucs":
         from stemsplit.engines.demucs_engine import DemucsEngine
 

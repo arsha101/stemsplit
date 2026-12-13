@@ -28,9 +28,10 @@ MODE_LABELS = {
     "Music & voice (2 stems)": 2,
 }
 ENGINE_LABELS = {
-    "Auto: Google Colab GPU, else this laptop (AI)": "auto",
+    "Auto: Google Colab GPU, else this laptop (best AI)": "auto",
     "Google Colab GPU only": "colab",
-    "This laptop only (Demucs AI)": "demucs",
+    "This laptop only (best AI, slower)": "roformer",
+    "This laptop, fast AI (Demucs, lower quality)": "demucs",
     "Classical DSP (no AI, rough)": "dsp",
 }
 ALL_STEMS = ("vocals", "drums", "bass", "other", "music")
@@ -40,6 +41,8 @@ COLAB_NOTEBOOK = (
 )
 WHERE = {
     "colab": "Google Colab's GPU",
+    "laptop (roformer)": "this laptop (best AI)",
+    "roformer": "this laptop (best AI)",
     "laptop (demucs)": "this laptop (Demucs AI)",
     "laptop (dsp)": "this laptop (classical DSP, rough)",
     "demucs": "this laptop (Demucs AI)",
@@ -80,16 +83,16 @@ def run_separation(
     return [save_audio(folder / name, stem, sr, fmt=fmt) for name, stem in result.items()]
 
 
-def api_separate(audio_file, stems, engine_name="demucs") -> list[str]:
+def api_separate(audio_file, stems, engine_name="roformer") -> list[str]:
     """The ``/separate`` endpoint that a computer calls when it uses this page on Colab.
 
     Runs only on the machine serving the page (``auto``/``colab`` are mapped to
-    ``demucs`` so a Colab page never forwards songs elsewhere) and returns
+    ``roformer`` so a Colab page never forwards songs elsewhere) and returns
     FLAC files, which are about half the size of WAV to download.
     """
-    engine_name = str(engine_name or "demucs")
-    if engine_name not in ("demucs", "dsp"):
-        engine_name = "demucs"
+    engine_name = str(engine_name or "roformer")
+    if engine_name not in ("roformer", "demucs", "dsp"):
+        engine_name = "roformer"
     out_root = tempfile.mkdtemp(prefix="stemsplit-api-")
     path = audio_file if isinstance(audio_file, str) else getattr(audio_file, "name", audio_file)
     paths = run_separation(path, str(int(stems)), engine_name, out_root, fmt="flac")

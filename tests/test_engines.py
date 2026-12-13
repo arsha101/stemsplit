@@ -1,14 +1,13 @@
-import sys
-
 import numpy as np
 import pytest
+from helpers import hide_packages
 
 from stemsplit.engines import ENGINES, EngineUnavailableError, get_engine
 from stemsplit.engines.demucs_engine import sources_to_stems
 
 
 def test_engine_names():
-    assert ENGINES == ("auto", "colab", "demucs", "dsp")
+    assert ENGINES == ("auto", "colab", "roformer", "demucs", "dsp")
 
 
 def test_unknown_engine():
@@ -27,7 +26,7 @@ def test_dsp_engine_matches_separator():
 
 
 def test_demucs_missing_raises_friendly_error(monkeypatch):
-    monkeypatch.setitem(sys.modules, "demucs", None)
+    hide_packages(monkeypatch, "demucs")
     with pytest.raises(EngineUnavailableError, match=r'pip install "stemsplit\[ai\]"'):
         get_engine("demucs").separate(np.zeros((2, 100), np.float32), 44100, stems=4)
 
@@ -47,3 +46,15 @@ def test_sources_to_stems_mono_output():
     sources = np.ones((4, 2, 10), dtype=np.float32)
     out = sources_to_stems(sources, ["drums", "bass", "other", "vocals"], stems=4, channels=1)
     assert out["vocals"].shape == (1, 10)
+
+
+def test_demucs_gives_the_same_result_every_run():
+    pytest.importorskip("demucs")
+    from stemsplit.demo import make_demo_song
+
+    mix, _ = make_demo_song(sr=44100, seconds=4.0)
+    engine = get_engine("demucs")
+    first = engine.separate(mix, 44100, stems=2)
+    second = engine.separate(mix, 44100, stems=2)
+    for name in first:
+        assert np.allclose(first[name], second[name], atol=1e-5)
