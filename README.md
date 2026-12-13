@@ -286,6 +286,29 @@ stem keeps its real level. On a GPU the models run in half precision to fit
 small laptop cards (4 GB works); if the GPU runs out of memory, Auto moves on to
 Demucs.
 
+### Maximum quality
+
+Choose **Quality: Maximum** on the web page, or add `--quality max`
+(`-Q max`) on the command line, when the cleanest stems matter more than time.
+It works with the Auto, Colab and roformer engines:
+
+- **Two voice models blended.** The voice is the average of MelBand Roformer
+  and a BS-Roformer voice model (`model_bs_roformer_ep_368_sdr_12.9628`, about
+  600 MB, downloaded the first time). The two make different small mistakes, so
+  averaging cancels some of them out ("ensembling").
+- **Each model runs twice:** once on the song and once with left and right
+  swapped (then swapped back), for the same reason.
+- **Overlapping chunks.** The models work on 8-second pieces; in Maximum the
+  pieces overlap by half, so no piece edge goes unchecked.
+- **Voice first, then the rest (four stems).** The blended voice is taken out
+  first, and BS-Roformer SW splits only the music into drums, bass and other.
+  Less voice leaks into the other stems. Anything it still calls voice is left
+  in `other`, so the four stems still add up to the song.
+
+It takes about **8 times as long** as Normal: about 25 minutes for a 3-minute
+song on a 4 GB laptop GPU, a few minutes on Colab Pro. After updating
+stemsplit, run the Colab notebook again so Colab understands the setting.
+
 **demucs** uses Meta's open-source [Demucs](https://github.com/adefossez/demucs)
 (`htdemucs` model, about 80 MB). It gives the same result on every run.
 
@@ -306,6 +329,7 @@ Measured on a laptop with an NVIDIA RTX 3050 Laptop GPU (4 GB):
 |---|---:|---|
 | roformer, Music & voice, laptop GPU | about 3 min | MelBand Roformer; about 2.4 GB of GPU memory (half precision) |
 | roformer, 4 stems, laptop GPU | about 1 min | BS-Roformer SW; about 1.7 GB of GPU memory |
+| roformer, Maximum quality, laptop GPU | about 8x Normal | several models and passes, one at a time (same GPU memory) |
 | demucs on the laptop GPU | about 10 s | uses about 0.6 GB of GPU memory; the first run also downloads the model (about 30 s) |
 | colab | separation time on Colab's GPU + upload/download time | Colab's GPUs (T4, and L4/A100 with Pro) are faster than a laptop GPU for the Roformer models; uploading and downloading a 3-minute song adds some time |
 | dsp | about 53 s | CPU only |

@@ -24,6 +24,7 @@ from typing import Protocol
 import numpy as np
 
 ENGINES = ("auto", "colab", "roformer", "demucs", "dsp")
+QUALITIES = ("normal", "max")
 
 ProgressFn = Callable[[float, str], None]
 
@@ -40,8 +41,14 @@ class Engine(Protocol):
     ) -> dict[str, np.ndarray]: ...
 
 
-def get_engine(name: str, **options: object) -> Engine:
-    """Return the engine called ``name`` (see :data:`ENGINES`)."""
+def get_engine(name: str, quality: str = "normal", **options: object) -> Engine:
+    """Return the engine called ``name`` (see :data:`ENGINES`).
+
+    ``quality`` ("normal" or "max") is used by the AI engines that support it
+    (roformer, and auto/colab, which pass it on); the others ignore it.
+    """
+    if quality not in QUALITIES:
+        raise ValueError(f"quality must be one of {', '.join(QUALITIES)}, got {quality!r}")
     if name == "dsp":
         from stemsplit.engines.dsp import DSPEngine
 
@@ -49,11 +56,11 @@ def get_engine(name: str, **options: object) -> Engine:
     if name in ("auto", "colab"):
         from stemsplit.engines.remote import AutoEngine, ColabEngine
 
-        return (AutoEngine if name == "auto" else ColabEngine)(**options)
+        return (AutoEngine if name == "auto" else ColabEngine)(quality=quality, **options)
     if name == "roformer":
         from stemsplit.engines.roformer import RoformerEngine
 
-        return RoformerEngine(**options)
+        return RoformerEngine(quality=quality, **options)
     if name == "demucs":
         from stemsplit.engines.demucs_engine import DemucsEngine
 
@@ -61,4 +68,4 @@ def get_engine(name: str, **options: object) -> Engine:
     raise ValueError(f"Unknown engine {name!r}; choose one of {', '.join(ENGINES)}")
 
 
-__all__ = ["ENGINES", "Engine", "EngineUnavailableError", "get_engine"]
+__all__ = ["ENGINES", "QUALITIES", "Engine", "EngineUnavailableError", "get_engine"]

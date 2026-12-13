@@ -57,13 +57,15 @@ class ColabEngine:
         self,
         url: str | None = None,
         remote_engine: str = "roformer",
+        quality: str = "normal",
         max_queue: int = 1,
         queue_wait: float = 5.0,
         connect_timeout: float = 20.0,
-        timeout: float = 900.0,
+        timeout: float = 3600.0,
     ) -> None:
         self.url = url
         self.remote_engine = remote_engine
+        self.quality = quality
         self.max_queue = max_queue
         self.queue_wait = queue_wait
         self.connect_timeout = connect_timeout
@@ -125,7 +127,11 @@ class ColabEngine:
             gain = peak if peak > 1.0 else 1.0
             song = save_audio(Path(tmp) / "song", audio / gain, sr, fmt="flac")
             job = client.submit(
-                handle_file(str(song)), stems, self.remote_engine, api_name=REMOTE_API
+                handle_file(str(song)),
+                stems,
+                self.remote_engine,
+                self.quality,
+                api_name=REMOTE_API,
             )
             start = time.monotonic()
             queued_since = None
@@ -205,6 +211,7 @@ class AutoEngine:
         fallback: str | tuple[str, ...] = ("roformer", "demucs"),
         **colab_options,
     ) -> None:
+        self.quality = colab_options.get("quality", "normal")
         self.colab = ColabEngine(url=url, **colab_options)
         self.fallback = (fallback,) if isinstance(fallback, str) else tuple(fallback)
         self.used = ""
@@ -227,7 +234,8 @@ class AutoEngine:
 
         for name in dict.fromkeys([*self.fallback, "dsp"]):
             try:
-                result = get_engine(name).separate(audio, sr, stems=stems, progress=report)
+                engine = get_engine(name, quality=self.quality)
+                result = engine.separate(audio, sr, stems=stems, progress=report)
             except EngineUnavailableError as err:
                 self.note += f"; {name} could not run"
                 report(0.0, f"{err} - trying the next option")

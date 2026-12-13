@@ -10,7 +10,7 @@ from pathlib import Path
 from stemsplit import __version__
 from stemsplit.audio import SUPPORTED_OUTPUT_FORMATS, load_audio, save_audio
 from stemsplit.config import set_colab_url
-from stemsplit.engines import ENGINES, EngineUnavailableError, get_engine
+from stemsplit.engines import ENGINES, QUALITIES, EngineUnavailableError, get_engine
 from stemsplit.engines.remote import RemoteUnavailableError
 
 MODES = {"four-stems": 4, "music-voice": 2}
@@ -22,6 +22,7 @@ examples:
   stemsplit *.wav -o stems --format flac  several songs, FLAC output
   stemsplit song.mp3 --colab-url https://xxxx.gradio.live
                                           use (and remember) your Google Colab session
+  stemsplit song.mp3 --quality max        cleanest stems, about 8x slower
   stemsplit song.mp3 --engine roformer    best AI, on this computer only
   stemsplit song.mp3 --engine demucs      faster AI, on this computer only
   stemsplit song.mp3 --engine dsp         classical signal processing (no AI, rough)
@@ -61,6 +62,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="auto (default): Colab GPU if available, else this computer; "
         "colab: Colab only; roformer: best AI on this computer; "
         "demucs: faster AI on this computer; dsp: classical, no AI",
+    )
+    parser.add_argument(
+        "-Q",
+        "--quality",
+        choices=QUALITIES,
+        default="normal",
+        help="max: several AI passes and models combined, about 8x slower (best on Colab Pro)",
     )
     parser.add_argument(
         "--colab-url",
@@ -143,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
             print("stemsplit: --bass-cutoff only applies to the dsp engine", file=sys.stderr)
         else:
             options["bass_cutoff"] = args.bass_cutoff
-    engine = get_engine(args.engine, **options)
+    engine = get_engine(args.engine, quality=args.quality, **options)
     stems = MODES[args.mode]
     progress = _Progress(args.quiet)
 

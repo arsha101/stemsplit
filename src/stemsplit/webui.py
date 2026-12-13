@@ -35,6 +35,10 @@ ENGINE_LABELS = {
     "This laptop, fast AI (Demucs, lower quality)": "demucs",
     "Classical DSP (no AI, rough)": "dsp",
 }
+QUALITY_LABELS = {
+    "Normal": "normal",
+    "Maximum (several passes, about 8x slower: best on Colab Pro)": "max",
+}
 ALL_STEMS = ("vocals", "drums", "bass", "other", "music")
 COLAB_NOTEBOOK = (
     "https://colab.research.google.com/github/arsha101/stemsplit/blob/main/"
@@ -63,6 +67,7 @@ def run_separation(
     progress=None,
     fmt: str = "wav",
     info: dict | None = None,
+    quality: str = "normal",
 ) -> list[Path]:
     """Separate one file and save the stems under ``out_root``; return their paths.
 
@@ -77,7 +82,8 @@ def run_separation(
         raise ValueError(f"Unknown engine {engine_name!r}")
 
     audio, sr = load_audio(audio_path)
-    engine = get_engine(engine_name)
+    quality = QUALITY_LABELS.get(quality, quality)
+    engine = get_engine(engine_name, quality=quality)
     result = engine.separate(audio, sr, stems=stems, progress=progress)
     if info is not None:
         info["used"] = getattr(engine, "used", "") or engine_name
@@ -86,7 +92,7 @@ def run_separation(
     return [save_audio(folder / name, stem, sr, fmt=fmt) for name, stem in result.items()]
 
 
-def api_separate(audio_file, stems, engine_name="roformer") -> list[str]:
+def api_separate(audio_file, stems, engine_name="roformer", quality="normal") -> list[str]:
     """The ``/separate`` endpoint that a computer calls when it uses this page on Colab.
 
     Runs only on the machine serving the page (``auto``/``colab`` are mapped to
@@ -98,7 +104,10 @@ def api_separate(audio_file, stems, engine_name="roformer") -> list[str]:
         engine_name = "roformer"
     out_root = new_result_folder("api-")
     path = audio_file if isinstance(audio_file, str) else getattr(audio_file, "name", audio_file)
-    paths = run_separation(path, str(int(stems)), engine_name, out_root, fmt="flac")
+    quality = quality if quality in QUALITY_LABELS.values() else "normal"
+    paths = run_separation(
+        path, str(int(stems)), engine_name, out_root, fmt="flac", quality=quality
+    )
     return [str(p) for p in paths]
 
 
@@ -129,7 +138,7 @@ def build_app():
     except ImportError as err:
         raise ImportError(UI_INSTALL_HINT) from err
 
-    def on_separate(audio_path, mode_label, engine_label, progress=gr.Progress()):  # noqa: B008 (Gradio pattern)
+    def on_separate(audio_path, mode_label, engine_label, quality_label, progress=gr.Progress()):  # noqa: B008 (Gradio pattern)
         def report(fraction: float, message: str) -> None:
             progress(fraction, desc=message)
 
@@ -138,7 +147,13 @@ def build_app():
         info: dict = {}
         try:
             paths = run_separation(
-                audio_path, mode_label, engine_label, out_root, report, info=info
+                audio_path,
+                mode_label,
+                engine_label,
+                out_root,
+                report,
+                info=info,
+                quality=quality_label,
             )
         except (ValueError, EngineUnavailableError, RuntimeError) as err:
             message = str(err)
@@ -185,6 +200,11 @@ def build_app():
                 engine = gr.Radio(
                     list(ENGINE_LABELS), value=next(iter(ENGINE_LABELS)), label="Engine"
                 )
+                quality = gr.Radio(
+                    list(QUALITY_LABELS),
+                    value=next(iter(QUALITY_LABELS)),
+                    label="Quality (AI engines)",
+                )
                 button = gr.Button("Separate", variant="primary")
                 status = gr.Markdown()
                 with gr.Accordion("Google Colab (free GPU)", open=False):
@@ -220,12 +240,13 @@ def build_app():
         # Hidden endpoint used by other computers when this page runs on Colab.
         api_in = gr.File(visible=False)
         api_stems = gr.Number(value=4, visible=False)
-        api_engine = gr.Textbox(value="demucs", visible=False)
+        api_engine = gr.Textbox(value="roformer", visible=False)
+        api_quality = gr.Textbox(value="normal", visible=False)
         api_out = gr.File(file_count="multiple", visible=False)
         api_button = gr.Button(visible=False)
         api_button.click(
             api_separate,
-            inputs=[api_in, api_stems, api_engine],
+            inputs=[api_in, api_stems, api_engine, api_quality],
             outputs=api_out,
             api_name="separate",
         )
@@ -235,7 +256,9 @@ def build_app():
             return [gr.update(visible=name in wanted) for name in ALL_STEMS]
 
         mode.change(show_players, inputs=mode, outputs=players)
-        button.click(on_separate, inputs=[song, mode, engine], outputs=[*players, files, status])
+        button.click(
+            on_separate, inputs=[song, mode, engine, quality], outputs=[*players, files, status]
+        )
         save.click(on_save_link, inputs=link, outputs=[link, link_status])
     app.stemsplit_theme = theme
     return app
