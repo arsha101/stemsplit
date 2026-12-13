@@ -31,6 +31,7 @@ dev = ["pytest>=7", "ruff>=0.4"]
 [project.scripts]
 stemsplit = "stemsplit.cli:main"
 stemsplit-ui = "stemsplit.webui:main"
+stemsplit-install-ai = "stemsplit.install_ai:main"
 
 [project.urls]
 Homepage = "https://github.com/arsha101/stemsplit"
