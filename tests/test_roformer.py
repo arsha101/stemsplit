@@ -17,7 +17,9 @@ FOUR_PARTS = {"Vocals": 0.3, "Drums": 0.2, "Bass": 0.2, "Guitar": 0.1, "Piano": 
 
 class FakeSeparator:
     created: list["FakeSeparator"] = []
+    runs: list[str] = []
     out_of_memory = False
+    left_only = False
 
     def __init__(self, **options):
         self.options = options
@@ -37,6 +39,9 @@ class FakeSeparator:
         assert frames.ndim == 2 and frames.shape[1] == 2 and sample_rate == 44100
         if FakeSeparator.out_of_memory:
             raise sys.modules["torch"].cuda.OutOfMemoryError("full")
+        FakeSeparator.runs.append(self.model)
+        if FakeSeparator.left_only:  # a lopsided "model": hears only the left channel
+            return {"Vocals": frames * np.array([1.0, 0.0], dtype=np.float32)}
         if self.model == roformer.MODELS[2]:
             return {"Vocals": frames * 0.3, "Instrumental": frames * 0.7}
         return {name: frames * share for name, share in FOUR_PARTS.items()}
@@ -66,7 +71,9 @@ def fake_ai(monkeypatch, tmp_path):
     monkeypatch.setenv("STEMSPLIT_MODEL_DIR", str(tmp_path / "models"))
     monkeypatch.setattr(roformer, "_loaded", {"model": None, "separator": None})
     FakeSeparator.created = []
+    FakeSeparator.runs = []
     FakeSeparator.out_of_memory = False
+    FakeSeparator.left_only = False
 
 
 def _song(channels=2, seconds=1.0, sr=SR, peak=1.4):
@@ -149,3 +156,81 @@ def test_web_page_offers_the_best_ai():
 
     assert "roformer" in ENGINE_LABELS.values()
     assert next(iter(ENGINE_LABELS.values())) == "auto"
+
+
+# --- maximum quality ------------------------------------------------------------
+
+
+def test_maximum_quality_voice_blends_two_models_both_ways():
+    song = _song()
+    out = get_engine("roformer", quality="max").separate(song, SR, stems=2)
+    np.testing.assert_allclose(out["vocals"], song * 0.3, atol=1e-5)
+    np.testing.assert_allclose(out["vocals"] + out["music"], song, atol=1e-5)
+    voice_a, voice_b = roformer.MAX_VOICE_MODELS
+    assert FakeSeparator.runs == [voice_a, voice_a, voice_b, voice_b]
+    overlaps = {s.options["mdxc_params"]["overlap"] for s in FakeSeparator.created}
+    assert overlaps == {roformer.MAX_OVERLAP}
+
+
+def test_maximum_quality_swaps_the_mirrored_pass_back():
+    FakeSeparator.left_only = True
+    song = _song()
+    out = get_engine("roformer", quality="max").separate(song, SR, stems=2)
+    # Normal pass: left only. Mirrored pass: right only, put back on the right.
+    np.testing.assert_allclose(out["vocals"], song / 2, atol=1e-5)
+
+
+def test_maximum_quality_four_stems_split_the_music_after_the_voice():
+    song = _song()
+    out = get_engine("roformer", quality="max").separate(song, SR, stems=4)
+    assert list(out) == ["vocals", "drums", "bass", "other"]
+    np.testing.assert_allclose(out["vocals"], song * 0.3, atol=1e-5)
+    music = song * 0.7  # what the four-stem model gets
+    np.testing.assert_allclose(out["drums"], music * 0.2, atol=1e-5)
+    np.testing.assert_allclose(out["bass"], music * 0.2, atol=1e-5)
+    # guitar, piano, other, and the voice the voice models left in the music
+    np.testing.assert_allclose(out["other"], music * 0.6, atol=1e-5)
+    np.testing.assert_allclose(sum(out.values()), song, atol=1e-5)
+    assert FakeSeparator.runs[-2:] == [roformer.MODELS[4]] * 2
+
+
+def test_maximum_quality_mono_and_other_rates():
+    song = _song(channels=1, sr=22050)
+    out = get_engine("roformer", quality="max").separate(song, 22050, stems=4)
+    assert all(a.shape == song.shape for a in out.values())
+
+
+def test_normal_quality_runs_one_model_once_with_its_own_settings():
+    get_engine("roformer").separate(_song(), SR, stems=4)
+    assert FakeSeparator.runs == [roformer.MODELS[4]]
+    assert "mdxc_params" not in FakeSeparator.created[0].options
+
+
+def test_unknown_quality_is_refused():
+    with pytest.raises(ValueError, match="quality"):
+        get_engine("roformer", quality="ultra")
+
+
+def test_quality_reaches_the_laptop_fallback_and_colab():
+    from stemsplit.engines.remote import ColabEngine
+
+    assert ColabEngine(url="https://x.gradio.live", quality="max").quality == "max"
+    auto = AutoEngine(url="", fallback=("roformer",), quality="max")
+    auto.separate(_song(), SR, stems=2)
+    assert auto.used == "laptop (roformer)"
+    assert len(FakeSeparator.runs) == 4  # the maximum-quality passes
+
+
+def test_quality_options_on_the_page_and_command_line(tmp_path):
+    from stemsplit.audio import save_audio
+    from stemsplit.cli import build_parser
+    from stemsplit.webui import QUALITY_LABELS, api_separate
+
+    assert list(QUALITY_LABELS.values()) == ["normal", "max"]
+    assert build_parser().parse_args(["song.mp3", "-Q", "max"]).quality == "max"
+    song = save_audio(tmp_path / "song.wav", _song(peak=0.9), SR)
+    api_separate(str(song), 2, "roformer", "max")
+    assert len(FakeSeparator.runs) == 4
+    FakeSeparator.runs = []
+    api_separate(str(song), 2, "roformer", "nonsense")  # falls back to normal
+    assert len(FakeSeparator.runs) == 1

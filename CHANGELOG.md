@@ -8,6 +8,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Maximum quality** (`--quality max`, or Quality: Maximum on the web page):
+  two voice models blended, each run on the song and its left/right mirror,
+  with overlapping chunks; for four stems the voice is taken out first and only
+  the music is split into drums, bass and other. About 8x slower than Normal.
+  Works on Colab, which now waits up to an hour for a song.
 - The web page cleans up after itself: uploads and results live in a
   `stemsplit` folder inside the temp folder and are deleted after 24 hours
   (`--keep-hours`), along with result folders left by older versions.
