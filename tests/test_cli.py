@@ -98,3 +98,9 @@ def test_auto_without_colab_link_says_where_it_ran(song, tmp_path, capsys, monke
     err = capsys.readouterr().err
     assert "Colab link removed" in err
     assert "Separated on laptop (dsp)" in err
+
+
+def test_colab_url_refuses_the_notebook_address(capsys):
+    url = "https://colab.research.google.com/github/arsha101/stemsplit/blob/main/x.ipynb"
+    assert main(["--colab-url", url]) == 2
+    assert "gradio.live" in capsys.readouterr().err

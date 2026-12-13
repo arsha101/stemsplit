@@ -134,7 +134,10 @@ def build_app():
                 audio_path, mode_label, engine_label, out_root, report, info=info
             )
         except (ValueError, EngineUnavailableError, RuntimeError) as err:
-            raise gr.Error(str(err)) from err
+            message = str(err)
+            if ENGINE_LABELS.get(engine_label, engine_label) == "colab":
+                message += ' Tip: choose "Auto" to use this laptop whenever Colab is not available.'
+            raise gr.Error(message) from err
         by_name = {p.stem: str(p) for p in paths}
         players = [
             gr.update(value=by_name.get(name), visible=name in by_name) for name in ALL_STEMS
@@ -146,7 +149,10 @@ def build_app():
         return [*players, [str(p) for p in paths], status]
 
     def on_save_link(url):
-        saved = set_colab_url(url or "")
+        try:
+            saved = set_colab_url(url or "")
+        except ValueError as err:  # e.g. the notebook's own address was pasted
+            return gr.update(value=get_colab_url()), f"**Not saved.** {err}"
         return gr.update(value=saved), colab_status(saved)
 
     # Blue accents (buttons, selected options, progress bars).

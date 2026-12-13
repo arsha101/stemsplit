@@ -28,6 +28,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Pasting the Colab notebook's own address instead of its `gradio.live` link is
+  refused with an explanation, and Auto ignores such a saved link.
 - Starting `stemsplit-ui` while it is already running now opens the existing
   page instead of crashing with "Cannot find empty port". If another program
   uses the port, a free port is picked.

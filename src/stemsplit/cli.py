@@ -118,7 +118,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.colab_url is not None:
-        saved = set_colab_url(args.colab_url)
+        try:
+            saved = set_colab_url(args.colab_url)
+        except ValueError as err:
+            print(f"stemsplit: error: {err}", file=sys.stderr)
+            return 2
         if not args.quiet:
             print(f"Colab link saved: {saved}" if saved else "Colab link removed", file=sys.stderr)
 

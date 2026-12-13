@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 def config_path() -> Path:
@@ -40,16 +41,34 @@ def normalize_url(url: str) -> str:
     return url if url.endswith("/") else url + "/"
 
 
+# Pages people paste by mistake instead of the link the running notebook prints.
+NOTEBOOK_HOSTS = ("colab.research.google.com", "colab.google", "github.com", "drive.google.com")
+WRONG_LINK_HINT = (
+    "That is the address of the notebook itself, not the link stemsplit needs. "
+    "In Colab, click Runtime > Run all and wait 2-3 minutes: the last cell prints a "
+    "link ending in .gradio.live. Paste that one."
+)
+
+
+def is_notebook_url(url: str) -> bool:
+    """True for the notebook's own page (Colab, GitHub, Drive) instead of its gradio.live link."""
+    host = urlsplit(normalize_url(url)).hostname or ""
+    return any(host == h or host.endswith("." + h) for h in NOTEBOOK_HOSTS)
+
+
 def get_colab_url() -> str:
-    """The Colab link to use, or an empty string if none is set."""
+    """The Colab link to use, or an empty string if none is set (or the saved one is unusable)."""
     env = os.environ.get("STEMSPLIT_COLAB_URL", "")
-    return normalize_url(env) if env.strip() else load_config().get("colab_url", "")
+    url = normalize_url(env) if env.strip() else load_config().get("colab_url", "")
+    return "" if is_notebook_url(url) else url
 
 
 def set_colab_url(url: str) -> str:
     """Save (or with an empty string, forget) the Colab link. Returns what was saved."""
     values = load_config()
     url = normalize_url(url)
+    if url and is_notebook_url(url):
+        raise ValueError(WRONG_LINK_HINT)
     if url:
         values["colab_url"] = url
     else:
