@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 from helpers import hide_packages
 
+import stemsplit
 from stemsplit.audio import load_audio, save_audio
 from stemsplit.cli import main
 from stemsplit.demo import make_demo_song
@@ -75,7 +76,7 @@ def test_version(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--version"])
     assert exc.value.code == 0
-    assert "0.1.0" in capsys.readouterr().out
+    assert stemsplit.__version__ in capsys.readouterr().out
 
 
 def test_colab_url_can_be_saved_on_its_own(capsys):

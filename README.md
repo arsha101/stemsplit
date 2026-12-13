@@ -20,15 +20,16 @@ It has five engines:
 | **demucs** | Only this computer: Meta's Demucs `htdemucs` | good, fast |
 | **dsp** | This computer, classical signal processing (HPSS, REPET-SIM, stereo cue) | rough: audible bleed and "watery" noise |
 
-The models behind **roformer** score about 12.6 dB on the MUSDB18 benchmark of
-real songs for voice, against about 9.9 dB for Demucs (higher is cleaner; 3 dB
-is roughly half the leftover bleed). Stems keep the song's original volume and
+The voice model behind **roformer** is built on Kimberley Jensen's MelBand
+Roformer, which scores about 12.6 dB on the MUSDB18 benchmark of real songs for
+voice, against about 9.9 dB for Demucs (higher is cleaner; 3 dB is roughly half
+the leftover bleed), and is trained further to keep music out of the voice. Stems keep the song's original volume and
 are saved as lossless 32-bit float WAV, ready for an editing project.
 
 The classical engine is kept because it is tiny, needs no AI, and is a readable
 example of how separation works. For music you want to listen to, use the AI.
 
-![The stemsplit web page in Music & voice mode](docs/images/webui.jpg)
+![The stemsplit web page: choose what to split into, the engine and the quality](docs/images/webui.jpg)
 
 ## Features
 
@@ -38,12 +39,16 @@ example of how separation works. For music you want to listen to, use the AI.
 - **The stems always add back up to the original song.** Nothing is lost; the
   sound is only shared out between the stems.
 - Reads WAV, FLAC, OGG and MP3 (and M4A/AAC and more if `ffmpeg` is installed).
-  Writes 24-bit WAV or FLAC.
+  Writes lossless 32-bit float WAV (never clipped) or 24-bit FLAC.
+- **Two quality levels:** Normal, and **Maximum** (two passes per model; for
+  four stems the voice is taken out first), for the cleanest stems.
 - Works on stereo and mono files of any sample rate.
 - **Free cloud GPU:** a ready-made [Colab notebook](https://colab.research.google.com/github/arsha101/stemsplit/blob/main/notebooks/stemsplit_colab.ipynb). Paste its link
   into stemsplit once and songs are separated there.
 - **Automatic fallback:** if Colab is busy or stopped, songs are separated on
   this computer instead. stemsplit always tells you which one was used.
+- **Tidy:** the web page deletes its results after a day, so stems don't fill
+  your disk.
 - **Optional extras:** a web page (`[ui]`, Gradio) and the AI engines
   (`stemsplit-install-ai`). The core needs only `numpy`, `scipy` and `soundfile`.
 - A built-in, copyright-free **demo song** with known stems, so you can try it
@@ -133,7 +138,9 @@ stemsplit song.mp3 --mode music-voice
 stemsplit song1.mp3 song2.flac -o my_stems   # several songs, custom output folder
 stemsplit song.mp3 --format flac             # FLAC instead of WAV
 stemsplit song.mp3 --bass-cutoff 150         # bass stem only up to 150 Hz
-stemsplit song.mp3 --engine demucs           # AI on this computer only
+stemsplit song.mp3 -Q max                    # Maximum quality (slower, cleanest)
+stemsplit song.mp3 --engine roformer         # best AI, on this computer only
+stemsplit song.mp3 --engine demucs           # quick AI on this computer (lower quality)
 stemsplit song.mp3 --engine dsp              # classical, no AI (rough)
 stemsplit --colab-url ""                     # forget the saved Colab link
 stemsplit song.mp3 -q                        # quiet: print only output paths
@@ -150,7 +157,8 @@ stemsplit-ui
 ```
 
 Your browser opens <http://127.0.0.1:7860> by itself. Upload a song, choose
-**Vocals, drums, bass, other** or **Music & voice**, and press **Separate**.
+**Vocals, drums, bass, other** or **Music & voice**, the engine (Auto is best)
+and the quality (Normal or Maximum), and press **Separate**.
 You can play each stem in the page and download them all. With the Auto or
 Colab engine the song is separated on your Colab session; otherwise everything
 runs on your own computer.
@@ -177,13 +185,16 @@ open the browser), `--keep-hours H` (how long results are kept).
 
 ```python
 from stemsplit.audio import load_audio, save_audio
-from stemsplit.separator import separate
+from stemsplit.engines import get_engine
 
 audio, sr = load_audio("song.mp3")  # (channels, samples) float32
-stems = separate(audio, sr, stems=2)  # {"vocals": ..., "music": ...}
+engine = get_engine("auto", quality="normal")  # or "roformer", "demucs", "dsp"; quality "max"
+stems = engine.separate(audio, sr, stems=2)  # {"vocals": ..., "music": ...}
 for name, stem in stems.items():
     save_audio(f"out/{name}", stem, sr)
 ```
+
+The classical engine on its own is `stemsplit.separator.separate(audio, sr, stems=4)`.
 
 More examples are in [`examples/`](examples/).
 
@@ -284,6 +295,8 @@ stemsplit song.mp3 --engine demucs                # faster, lower quality
 - Four stems: **BS-Roformer SW** by jarredou, a six-part model; its guitar and
   piano parts are added to `other`.
 
+Only these two models are kept in `~/.stemsplit/models` (about 1.6 GB together).
+
 stemsplit switches off audio-separator's automatic volume changes, so every
 stem keeps its real level. On a GPU the models run in half precision to fit
 small laptop cards (4 GB works); if the GPU runs out of memory, Auto moves on to
@@ -306,8 +319,8 @@ It works with the Auto, Colab and roformer engines:
 It takes about **1.5 times as long** as Normal for Music & voice and about 2-3
 times for four stems (about 4-6 minutes for a 3-minute song on a 4 GB laptop
 GPU). Blending in a second voice model (BS-Roformer) was tried and dropped: it
-brought some music back into the voice. After updating
-stemsplit, run the Colab notebook again so Colab understands the setting.
+brought some music back into the voice. After updating stemsplit, run the Colab
+notebook again so Colab understands the setting.
 
 **demucs** uses Meta's open-source [Demucs](https://github.com/adefossez/demucs)
 (`htdemucs` model, about 80 MB). It gives the same result on every run.
@@ -372,6 +385,7 @@ src/stemsplit/
   separator.py      combines masks into stems
   engines/          auto/colab (remote.py), roformer, demucs, dsp
   install_ai.py     the `stemsplit-install-ai` command
+  cleanup.py        where the web page keeps results, and deleting old ones
   cli.py            the `stemsplit` command
   webui.py          the `stemsplit-ui` web page
   demo.py           synthetic demo song with known stems
