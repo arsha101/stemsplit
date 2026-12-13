@@ -89,7 +89,7 @@ def test_music_and_voice_add_up_exactly_and_keep_the_volume():
     assert np.allclose(out["vocals"], song * 0.3, atol=1e-5)  # not turned down
     assert np.allclose(out["vocals"] + out["music"], song, atol=1e-6)
     (separator,) = FakeSeparator.created
-    assert separator.model == roformer.MODELS[2] == "vocals_mel_band_roformer.ckpt"
+    assert separator.model == roformer.MODELS[2]
     assert separator.threshold_at_load >= 1e6  # level changes switched off
     assert "normalization_threshold" not in separator.options  # (it only accepts <= 1)
 
@@ -161,15 +161,19 @@ def test_web_page_offers_the_best_ai():
 # --- maximum quality ------------------------------------------------------------
 
 
-def test_maximum_quality_voice_blends_two_models_both_ways():
+def test_maximum_quality_runs_the_voice_model_both_ways():
     song = _song()
     out = get_engine("roformer", quality="max").separate(song, SR, stems=2)
     np.testing.assert_allclose(out["vocals"], song * 0.3, atol=1e-5)
     np.testing.assert_allclose(out["vocals"] + out["music"], song, atol=1e-5)
-    voice_a, voice_b = roformer.MAX_VOICE_MODELS
-    assert FakeSeparator.runs == [voice_a, voice_a, voice_b, voice_b]
-    overlaps = {s.options["mdxc_params"]["overlap"] for s in FakeSeparator.created}
-    assert overlaps == {roformer.MAX_OVERLAP}
+    assert FakeSeparator.runs == [roformer.MODELS[2]] * 2
+    # each model keeps its own chunk settings (the voice model's are already the best)
+    assert all("mdxc_params" not in s.options for s in FakeSeparator.created)
+
+
+def test_voice_model_is_the_bleedless_one_picked_by_ear():
+    assert roformer.MODELS[2] == "mel_band_roformer_kim_ft2_bleedless_unwa.ckpt"
+    assert roformer.MAX_VOICE_MODELS == (roformer.MODELS[2],)
 
 
 def test_maximum_quality_swaps_the_mirrored_pass_back():
@@ -218,7 +222,7 @@ def test_quality_reaches_the_laptop_fallback_and_colab():
     auto = AutoEngine(url="", fallback=("roformer",), quality="max")
     auto.separate(_song(), SR, stems=2)
     assert auto.used == "laptop (roformer)"
-    assert len(FakeSeparator.runs) == 4  # the maximum-quality passes
+    assert len(FakeSeparator.runs) == 2  # the maximum-quality passes
 
 
 def test_quality_options_on_the_page_and_command_line(tmp_path):
@@ -230,7 +234,7 @@ def test_quality_options_on_the_page_and_command_line(tmp_path):
     assert build_parser().parse_args(["song.mp3", "-Q", "max"]).quality == "max"
     song = save_audio(tmp_path / "song.wav", _song(peak=0.9), SR)
     api_separate(str(song), 2, "roformer", "max")
-    assert len(FakeSeparator.runs) == 4
+    assert len(FakeSeparator.runs) == 2
     FakeSeparator.runs = []
     api_separate(str(song), 2, "roformer", "nonsense")  # falls back to normal
     assert len(FakeSeparator.runs) == 1

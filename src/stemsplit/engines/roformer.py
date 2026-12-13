@@ -1,8 +1,10 @@
 """Best-quality AI engine: Roformer models, run with the ``audio-separator`` package.
 
-* Music & voice (2 stems): **MelBand Roformer** by Kimberley Jensen, one of the
-  best free voice models (about 12.6 dB vocal SDR on the MUSDB18 benchmark,
-  against about 9.9 dB for Demucs ``htdemucs``). ``music`` is the song minus the
+* Music & voice (2 stems): **MelBand Roformer Kim FT2 Bleedless** by unwa, a
+  version of Kimberley Jensen's MelBand Roformer (about 12.6 dB vocal SDR on the
+  MUSDB18 benchmark, against about 9.9 dB for Demucs ``htdemucs``) trained
+  further to keep music out of the voice. Picked by ear over the original, a
+  fuller-voice model and a de-reverbed voice. ``music`` is the song minus the
   voice, so the two stems always add up to the original exactly.
 * Four stems: **BS-Roformer SW** by jarredou, a six-part model (vocals, drums,
   bass, guitar, piano, other). Guitar and piano are added to ``other``.
@@ -27,13 +29,14 @@ from stemsplit.audio import resample
 from stemsplit.engines import EngineUnavailableError, ProgressFn
 from stemsplit.separator import FOUR_STEMS, TWO_STEMS
 
-MODELS = {2: "vocals_mel_band_roformer.ckpt", 4: "BS-Roformer-SW.ckpt"}
-MODEL_LABELS = {2: "MelBand Roformer (voice)", 4: "BS-Roformer SW (4 stems)"}
+MODELS = {2: "mel_band_roformer_kim_ft2_bleedless_unwa.ckpt", 4: "BS-Roformer-SW.ckpt"}
+MODEL_LABELS = {2: "MelBand Roformer Kim FT2 Bleedless (voice)", 4: "BS-Roformer SW (4 stems)"}
 MODEL_RATE = 44100
 QUALITIES = ("normal", "max")
-# Maximum quality: two different top voice models are averaged.
-MAX_VOICE_MODELS = (MODELS[2], "model_bs_roformer_ep_368_sdr_12.9628.ckpt")
-MAX_OVERLAP = 2  # chunks overlap by half (normal: none for the voice model)
+# Maximum quality: voice models whose results are averaged. Only the voice
+# model: blending in another model (BS-Roformer ep 368) brought some music back
+# into the voice, and the Bleedless model alone sounded cleaner.
+MAX_VOICE_MODELS = (MODELS[2],)
 NO_LEVEL_CHANGE = 1e9  # audio-separator only rescales audio louder than this
 
 INSTALL_HINT = (
@@ -99,10 +102,9 @@ class RoformerEngine:
 
     Maximum quality:
 
-    * the voice is the average of two different top voice models (MelBand
-      Roformer and BS-Roformer), each run on the song and on a copy with left and
-      right swapped (errors that differ between runs partly cancel out);
-    * the model's 8-second chunks overlap, so no chunk edge goes unchecked;
+    * every model runs twice, on the song and on a copy with left and right
+      swapped (then swapped back), and the two are averaged: errors that differ
+      between the runs partly cancel out;
     * for four stems, the voice is taken out first and BS-Roformer SW splits
       only the music into drums, bass and other (less voice leaking into them).
     """
@@ -187,7 +189,10 @@ class RoformerEngine:
         if self.quality == "normal":
             return [MODEL_LABELS[stems]]
         steps = [
-            f"voice model {i + 1} of {len(MAX_VOICE_MODELS)}" for i in range(len(MAX_VOICE_MODELS))
+            f"the voice, pass with model {i + 1} of {len(MAX_VOICE_MODELS)}"
+            if len(MAX_VOICE_MODELS) > 1
+            else "the voice (two passes)"
+            for i in range(len(MAX_VOICE_MODELS))
         ]
         return steps + (["drums, bass and other from the music"] if stems == 4 else [])
 
@@ -208,14 +213,14 @@ class RoformerEngine:
         voices = []
         for i, model in enumerate(MAX_VOICE_MODELS):
             step(i)
-            voices.append(self._run_both_ways(model, MAX_OVERLAP, stereo)["vocals"])
+            voices.append(self._run_both_ways(model, None, stereo)["vocals"])
         length = min(v.shape[-1] for v in voices)
         vocals = np.mean([v[:, :length] for v in voices], axis=0)
         if stems == 2:
             return {"vocals": vocals}
         step(len(MAX_VOICE_MODELS))
         music = stereo[:, :length] - vocals
-        parts = self._run_both_ways(self.models[4], MAX_OVERLAP, music)
+        parts = self._run_both_ways(self.models[4], None, music)
         # Whatever the four-stem model still calls "voice" in the music is
         # left-over sound the voice models rejected: keep it in "other".
         leftover_voice = parts.pop("vocals", None)
@@ -236,8 +241,7 @@ class RoformerEngine:
 
         report(0.05, "Loading the AI model (the first time downloads it, under 1 GB)")
         separator, torch = self._separator(
-            self.models[stems] if self.quality == "normal" else MAX_VOICE_MODELS[0],
-            None if self.quality == "normal" else MAX_OVERLAP,
+            self.models[stems] if self.quality == "normal" else MAX_VOICE_MODELS[0]
         )
         try:
             outputs = self._separate_model_rate(stereo, stems, report)

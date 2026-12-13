@@ -22,7 +22,7 @@ examples:
   stemsplit *.wav -o stems --format flac  several songs, FLAC output
   stemsplit song.mp3 --colab-url https://xxxx.gradio.live
                                           use (and remember) your Google Colab session
-  stemsplit song.mp3 --quality max        cleanest stems, about 8x slower
+  stemsplit song.mp3 --quality max        cleanest stems, about 1.5-3x slower
   stemsplit song.mp3 --engine roformer    best AI, on this computer only
   stemsplit song.mp3 --engine demucs      faster AI, on this computer only
   stemsplit song.mp3 --engine dsp         classical signal processing (no AI, rough)
@@ -68,7 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--quality",
         choices=QUALITIES,
         default="normal",
-        help="max: several AI passes and models combined, about 8x slower (best on Colab Pro)",
+        help="max: two AI passes per model, averaged, about 1.5-3x slower (best on Colab Pro)",
     )
     parser.add_argument(
         "--colab-url",
