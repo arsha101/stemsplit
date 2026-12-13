@@ -167,3 +167,43 @@ def test_main_passes_theme_to_launch_when_supported(monkeypatch):
     monkeypatch.setattr(webui, "_port_is_free", lambda host, port: True)
     assert webui.main(["--no-browser"]) == 0
     assert launched["theme"] == "blue-theme"
+
+
+def test_notebook_options_are_accepted():
+    """The Colab notebook starts the page with these options; they must all exist."""
+    import json
+    import re
+    from pathlib import Path
+
+    from stemsplit.webui import build_parser
+
+    notebook = Path(__file__).parents[1] / "notebooks" / "stemsplit_colab.ipynb"
+    code = "".join(
+        "".join(cell["source"])
+        for cell in json.loads(notebook.read_text(encoding="utf-8"))["cells"]
+        if cell["cell_type"] == "code"
+    )
+    calls = re.findall(r"main\((\[.*?\])\)", code)
+    assert calls, "the notebook should call stemsplit.webui.main"
+    for call in calls:
+        args = build_parser().parse_args(json.loads(call))
+        assert args.share and args.no_browser and args.debug
+
+
+def test_debug_is_passed_to_launch(monkeypatch):
+    from stemsplit import webui
+
+    launched = {}
+
+    class FakeApp:
+        def launch(self, **kwargs):
+            launched.update(kwargs)
+
+    monkeypatch.setattr(webui, "build_app", lambda: FakeApp())
+    monkeypatch.setattr(webui, "is_stemsplit_running", lambda *a, **k: False)
+    monkeypatch.setattr(webui, "_port_is_free", lambda *a, **k: True)
+    assert webui.main(["--no-browser", "--debug", "--port", "7999"]) == 0
+    assert launched["debug"] is True
+    launched.clear()
+    assert webui.main(["--no-browser", "--port", "7999"]) == 0
+    assert "debug" not in launched
