@@ -151,8 +151,16 @@ stemsplit-ui
 
 Your browser opens <http://127.0.0.1:7860> by itself. Upload a song, choose
 **Vocals, drums, bass, other** or **Music & voice**, and press **Separate**.
-You can play each stem in the page and download them all. Everything runs on
-your own computer.
+You can play each stem in the page and download them all. With the Auto or
+Colab engine the song is separated on your Colab session; otherwise everything
+runs on your own computer.
+
+**Download the stems you want to keep.** The page keeps uploads and results in
+its own folder (`stemsplit` inside your temp folder) and deletes anything older
+than a day, each time it starts and after each separation, so lossless stems
+(about 250 MB per song) don't fill your disk. Result folders left by older
+stemsplit versions are cleaned up the same way. `stemsplit-ui --keep-hours 72`
+keeps them longer; `--keep-hours 0` keeps everything.
 
 **Keep the window where stemsplit is running open while you use the page.**
 Closing it stops stemsplit, and the page then shows "Connection errored out".
@@ -163,7 +171,7 @@ folder. You can also make a desktop shortcut to it: right-click it, then
 *Send to → Desktop (create shortcut)*.
 
 Options: `stemsplit-ui --port 8000` (another port), `--no-browser` (don't
-open the browser).
+open the browser), `--keep-hours H` (how long results are kept).
 
 ### Python
 

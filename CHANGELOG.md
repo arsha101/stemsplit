@@ -8,6 +8,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The web page cleans up after itself: uploads and results live in a
+  `stemsplit` folder inside the temp folder and are deleted after 24 hours
+  (`--keep-hours`), along with result folders left by older versions.
 - **Best-quality AI engine `roformer`**, now used by Auto and on Colab:
   MelBand Roformer (Kimberley Jensen) for Music & voice and BS-Roformer SW
   (jarredou) for four stems, run with audio-separator. Much cleaner than Demucs,

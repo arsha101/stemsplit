@@ -12,13 +12,14 @@ from __future__ import annotations
 import argparse
 import inspect
 import json
+import os
 import socket
-import tempfile
 import urllib.request
 import webbrowser
 from pathlib import Path
 
 from stemsplit.audio import load_audio, save_audio
+from stemsplit.cleanup import DEFAULT_KEEP_HOURS, clean_old, new_result_folder, uploads_dir
 from stemsplit.config import get_colab_url, set_colab_url
 from stemsplit.engines import ENGINES, EngineUnavailableError, get_engine
 from stemsplit.separator import FOUR_STEMS, TWO_STEMS
@@ -48,6 +49,8 @@ WHERE = {
     "demucs": "this laptop (Demucs AI)",
     "dsp": "this laptop (classical DSP, rough)",
 }
+
+_settings = {"keep_hours": DEFAULT_KEEP_HOURS}
 
 UI_INSTALL_HINT = 'The web page needs Gradio. Install it with:  pip install "stemsplit[ui]"'
 
@@ -93,7 +96,7 @@ def api_separate(audio_file, stems, engine_name="roformer") -> list[str]:
     engine_name = str(engine_name or "roformer")
     if engine_name not in ("roformer", "demucs", "dsp"):
         engine_name = "roformer"
-    out_root = tempfile.mkdtemp(prefix="stemsplit-api-")
+    out_root = new_result_folder("api-")
     path = audio_file if isinstance(audio_file, str) else getattr(audio_file, "name", audio_file)
     paths = run_separation(path, str(int(stems)), engine_name, out_root, fmt="flac")
     return [str(p) for p in paths]
@@ -130,7 +133,8 @@ def build_app():
         def report(fraction: float, message: str) -> None:
             progress(fraction, desc=message)
 
-        out_root = tempfile.mkdtemp(prefix="stemsplit-")
+        clean_old(_settings["keep_hours"])
+        out_root = new_result_folder()
         info: dict = {}
         try:
             paths = run_separation(
@@ -208,6 +212,10 @@ def build_app():
                     for name in ALL_STEMS
                 ]
                 files = gr.File(label="Download all stems", file_count="multiple")
+                gr.Markdown(
+                    "Results are deleted after a day to save disk space: "
+                    "download the stems you want to keep."
+                )
 
         # Hidden endpoint used by other computers when this page runs on Colab.
         api_in = gr.File(visible=False)
@@ -249,6 +257,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--share", action="store_true", help="also create a temporary public Gradio link"
+    )
+    parser.add_argument(
+        "--keep-hours",
+        type=float,
+        default=DEFAULT_KEEP_HOURS,
+        metavar="H",
+        help="delete results older than H hours (default 24; 0 keeps everything)",
     )
     parser.add_argument(
         "--debug",
@@ -300,6 +315,13 @@ def main(argv: list[str] | None = None) -> int:
     if not _port_is_free(args.host, port):
         port = _free_port(args.host)
         print(f"Port {args.port} is used by another program; using port {port} instead.")
+
+    # Keep uploads and results in stemsplit's own folder, and clear out old ones.
+    _settings["keep_hours"] = args.keep_hours
+    os.environ.setdefault("GRADIO_TEMP_DIR", str(uploads_dir()))
+    removed, freed = clean_old(args.keep_hours)
+    if removed:
+        print(f"Cleaned up {removed} old result(s), freeing {freed / 1e6:.0f} MB.")
 
     try:
         app = build_app()
