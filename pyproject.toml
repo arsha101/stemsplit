@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stemsplit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Split songs into vocals, drums, bass and other, or into music & voice, with the Demucs AI on Google Colab (free GPU) or your own computer; classical DSP fallback."
 readme = "README.md"
 license = "MIT"

@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
 ### Changed
 
 - Music & voice now uses **MelBand Roformer Kim FT2 Bleedless** (unwa), picked
