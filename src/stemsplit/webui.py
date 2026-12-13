@@ -37,7 +37,7 @@ ENGINE_LABELS = {
 }
 QUALITY_LABELS = {
     "Normal": "normal",
-    "Maximum (several passes, about 8x slower: best on Colab Pro)": "max",
+    "Maximum (several passes, about 1.5-3x slower: best on Colab Pro)": "max",
 }
 ALL_STEMS = ("vocals", "drums", "bass", "other", "music")
 COLAB_NOTEBOOK = (

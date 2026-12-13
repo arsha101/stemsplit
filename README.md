@@ -16,7 +16,7 @@ It has five engines:
 |---|---|---|
 | **auto** (default) | Your Google Colab session's GPU; if Colab is busy, stopped or not set up, **this computer** (best AI, then Demucs, then DSP: whichever is installed and fits in memory) | best |
 | **colab** | Only Google Colab, with the same best AI models as roformer | best (fastest) |
-| **roformer** | Only this computer: MelBand Roformer for Music & voice, BS-Roformer SW for four stems | best (slower on a laptop) |
+| **roformer** | Only this computer: MelBand Roformer Kim FT2 Bleedless for Music & voice, BS-Roformer SW for four stems | best (slower on a laptop) |
 | **demucs** | Only this computer: Meta's Demucs `htdemucs` | good, fast |
 | **dsp** | This computer, classical signal processing (HPSS, REPET-SIM, stereo cue) | rough: audible bleed and "watery" noise |
 
@@ -276,8 +276,11 @@ stemsplit song.mp3 --engine demucs                # faster, lower quality
 **roformer** runs community models through
 [audio-separator](https://github.com/nomadkaraoke/python-audio-separator):
 
-- Music & voice: **MelBand Roformer** by Kimberley Jensen (voice). `music` is
-  the song minus the voice, so the two add up to the original exactly.
+- Music & voice: **MelBand Roformer Kim FT2 Bleedless** by unwa, Kimberley
+  Jensen's MelBand Roformer trained further to keep music out of the voice. It
+  was picked by ear on real songs over the original Kim model, a "fuller voice"
+  model (becruily) and a de-reverbed voice. `music` is the song minus the voice,
+  so the two add up to the original exactly.
 - Four stems: **BS-Roformer SW** by jarredou, a six-part model; its guitar and
   piano parts are added to `other`.
 
@@ -292,21 +295,18 @@ Choose **Quality: Maximum** on the web page, or add `--quality max`
 (`-Q max`) on the command line, when the cleanest stems matter more than time.
 It works with the Auto, Colab and roformer engines:
 
-- **Two voice models blended.** The voice is the average of MelBand Roformer
-  and a BS-Roformer voice model (`model_bs_roformer_ep_368_sdr_12.9628`, about
-  600 MB, downloaded the first time). The two make different small mistakes, so
-  averaging cancels some of them out ("ensembling").
 - **Each model runs twice:** once on the song and once with left and right
-  swapped (then swapped back), for the same reason.
-- **Overlapping chunks.** The models work on 8-second pieces; in Maximum the
-  pieces overlap by half, so no piece edge goes unchecked.
-- **Voice first, then the rest (four stems).** The blended voice is taken out
+  swapped (then swapped back), and the two results are averaged. The runs make
+  slightly different small mistakes, so averaging cancels some of them out.
+- **Voice first, then the rest (four stems).** The voice model's voice is taken out
   first, and BS-Roformer SW splits only the music into drums, bass and other.
   Less voice leaks into the other stems. Anything it still calls voice is left
   in `other`, so the four stems still add up to the song.
 
-It takes about **8 times as long** as Normal: about 25 minutes for a 3-minute
-song on a 4 GB laptop GPU, a few minutes on Colab Pro. After updating
+It takes about **1.5 times as long** as Normal for Music & voice and about 2-3
+times for four stems (about 4-6 minutes for a 3-minute song on a 4 GB laptop
+GPU). Blending in a second voice model (BS-Roformer) was tried and dropped: it
+brought some music back into the voice. After updating
 stemsplit, run the Colab notebook again so Colab understands the setting.
 
 **demucs** uses Meta's open-source [Demucs](https://github.com/adefossez/demucs)
@@ -327,9 +327,9 @@ Measured on a laptop with an NVIDIA RTX 3050 Laptop GPU (4 GB):
 
 | Engine | 3-minute song | Notes |
 |---|---:|---|
-| roformer, Music & voice, laptop GPU | about 3 min | MelBand Roformer; about 2.4 GB of GPU memory (half precision) |
+| roformer, Music & voice, laptop GPU | about 2.5 min | Kim FT2 Bleedless; about 2.4 GB of GPU memory (half precision) |
 | roformer, 4 stems, laptop GPU | about 1 min | BS-Roformer SW; about 1.7 GB of GPU memory |
-| roformer, Maximum quality, laptop GPU | about 8x Normal | several models and passes, one at a time (same GPU memory) |
+| roformer, Maximum quality, laptop GPU | about 1.5-3x Normal | two passes per model, one at a time (same GPU memory) |
 | demucs on the laptop GPU | about 10 s | uses about 0.6 GB of GPU memory; the first run also downloads the model (about 30 s) |
 | colab | separation time on Colab's GPU + upload/download time | Colab's GPUs (T4, and L4/A100 with Pro) are faster than a laptop GPU for the Roformer models; uploading and downloading a 3-minute song adds some time |
 | dsp | about 53 s | CPU only |
