@@ -247,6 +247,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--share", action="store_true", help="also create a temporary public Gradio link"
     )
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="keep running in the foreground and show errors (used by the Colab notebook)",
+    )
     return parser
 
 
@@ -298,11 +303,20 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError as err:
         print(err)
         return 2
-    print(
-        f"Starting stemsplit at {_url(args.host, port)}\n"
-        "Keep this window open while you use the page. Close it to stop stemsplit."
-    )
+    if args.share:
+        print(
+            "Starting stemsplit. In a moment a public link ending in .gradio.live appears "
+            "below: copy it into stemsplit on your laptop, or open it here.\n"
+            "Keep this running while you use it."
+        )
+    else:
+        print(
+            f"Starting stemsplit at {_url(args.host, port)}\n"
+            "Keep this window open while you use the page. Close it to stop stemsplit."
+        )
     launch_options = {}
+    if args.debug:
+        launch_options["debug"] = True
     theme = getattr(app, "stemsplit_theme", None)
     if theme is not None and _accepts(app.launch, "theme"):  # Gradio 6+ sets it here
         launch_options["theme"] = theme

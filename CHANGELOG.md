@@ -28,6 +28,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The Colab notebook failed with `unrecognized arguments: --debug`: `stemsplit-ui`
+  now has a `--debug` option, and the notebook always installs the newest stemsplit.
 - Pasting the Colab notebook's own address instead of its `gradio.live` link is
   refused with an explanation, and Auto ignores such a saved link.
 - Starting `stemsplit-ui` while it is already running now opens the existing
