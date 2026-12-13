@@ -90,10 +90,11 @@ def resample(audio: np.ndarray, orig_sr: int, target_sr: int) -> np.ndarray:
 
 
 def save_audio(path: str | Path, audio: np.ndarray, sr: int, fmt: str = "wav") -> Path:
-    """Write ``(channels, samples)`` audio as 24-bit WAV or FLAC.
+    """Write ``(channels, samples)`` audio as 32-bit float WAV or 24-bit FLAC.
 
-    The extension is set from ``fmt``, parent folders are created, and samples
-    are clipped to ``[-1, 1]`` so the file never wraps around.
+    The extension is set from ``fmt`` and parent folders are created. WAV keeps
+    every sample exactly, even peaks above 1.0 (editing programs handle those).
+    FLAC cannot store such peaks, so its samples are clipped to ``[-1, 1]``.
     """
     fmt = fmt.lower()
     if fmt not in SUPPORTED_OUTPUT_FORMATS:
@@ -102,6 +103,8 @@ def save_audio(path: str | Path, audio: np.ndarray, sr: int, fmt: str = "wav") -
     path.parent.mkdir(parents=True, exist_ok=True)
 
     audio = np.atleast_2d(np.asarray(audio, dtype=np.float32))
-    audio = np.clip(audio, -1.0, 1.0)
-    sf.write(path, audio.T, int(sr), subtype="PCM_24", format=fmt.upper())
+    if fmt == "wav":
+        sf.write(path, audio.T, int(sr), subtype="FLOAT", format="WAV")
+    else:
+        sf.write(path, np.clip(audio, -1.0, 1.0).T, int(sr), subtype="PCM_24", format="FLAC")
     return path

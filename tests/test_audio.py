@@ -48,8 +48,17 @@ def test_save_flac_and_creates_parent_dirs(tmp_path):
     assert out.exists()
 
 
-def test_save_clips_to_valid_range(tmp_path):
+def test_wav_keeps_every_sample_exactly_even_loud_peaks(tmp_path):
+    rng = np.random.default_rng(0)
+    audio = (rng.standard_normal((2, 1000)) * 0.8).astype(np.float32)
+    audio[0, 10] = 3.0  # louder than full scale: an editor can still turn it down
+    path = save_audio(tmp_path / "exact.wav", audio, 8000)
+    loaded, _ = load_audio(path)
+    assert np.array_equal(loaded, audio)
+
+
+def test_flac_clips_to_valid_range(tmp_path):
     loud = np.full((1, 100), 3.0, dtype=np.float32)
-    path = save_audio(tmp_path / "loud.wav", loud, 8000)
+    path = save_audio(tmp_path / "loud.flac", loud, 8000, fmt="flac")
     loaded, _ = load_audio(path)
     assert loaded.max() <= 1.0
