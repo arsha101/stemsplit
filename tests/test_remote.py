@@ -172,3 +172,57 @@ def test_auto_uses_laptop_while_colab_is_busy_with_another_song(fake_colab):
         assert "busy" in second.note
     finally:
         first.join()
+
+
+NOTEBOOK_PAGE = (
+    "https://colab.research.google.com/github/arsha101/stemsplit/blob/main/"
+    "notebooks/stemsplit_colab.ipynb"
+)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        NOTEBOOK_PAGE,
+        "colab.research.google.com/drive/abc",
+        "https://github.com/arsha101/stemsplit/blob/main/notebooks/stemsplit_colab.ipynb",
+    ],
+)
+def test_notebook_address_is_refused_with_a_hint(url):
+    from stemsplit.config import get_colab_url, is_notebook_url, set_colab_url
+
+    assert is_notebook_url(url)
+    with pytest.raises(ValueError, match="gradio.live"):
+        set_colab_url(url)
+    assert get_colab_url() == ""
+
+
+def test_real_links_are_not_mistaken_for_the_notebook():
+    from stemsplit.config import is_notebook_url
+
+    assert not is_notebook_url("https://0123abcd.gradio.live")
+    assert not is_notebook_url("http://127.0.0.1:7860")
+
+
+def test_a_notebook_address_saved_earlier_is_ignored(tmp_path):
+    import json
+
+    from stemsplit.config import config_path, get_colab_url
+
+    config_path().parent.mkdir(parents=True, exist_ok=True)
+    config_path().write_text(json.dumps({"colab_url": NOTEBOOK_PAGE + "/"}))
+    assert get_colab_url() == ""
+
+
+def test_colab_engine_explains_a_notebook_address():
+    mix, _ = make_demo_song(sr=SR, seconds=1.0)
+    with pytest.raises(RemoteUnavailableError, match="gradio.live"):
+        ColabEngine(url=NOTEBOOK_PAGE).separate(mix, SR, stems=2)
+
+
+def test_auto_with_a_notebook_address_uses_the_laptop():
+    mix, _ = make_demo_song(sr=SR, seconds=1.0)
+    engine = AutoEngine(url=NOTEBOOK_PAGE, fallback="dsp")
+    engine.separate(mix, SR, stems=2)
+    assert engine.used == "laptop (dsp)"
+    assert "gradio.live" in engine.note

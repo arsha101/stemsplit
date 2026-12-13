@@ -82,6 +82,8 @@ pip install "stemsplit @ git+https://github.com/arsha101/stemsplit.git"
 1. Open the notebook: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arsha101/stemsplit/blob/main/notebooks/stemsplit_colab.ipynb)
 2. Click **Runtime → Run all**. Sign in with Google if asked and click **Run anyway**.
 3. After 2–3 minutes the last cell prints a link like `https://xxxxxxxx.gradio.live`.
+   Copy **that** link, not the address of the Colab notebook page itself
+   (`colab.research.google.com/...`): stemsplit refuses that one.
 4. Give that link to stemsplit on your computer, **once per Colab session**:
    - web page: open **Google Colab (free GPU)**, paste it, press **Save link**, or
    - command line: `stemsplit --colab-url https://xxxxxxxx.gradio.live`

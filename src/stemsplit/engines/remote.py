@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from stemsplit.audio import load_audio, resample, save_audio
-from stemsplit.config import get_colab_url
+from stemsplit.config import WRONG_LINK_HINT, get_colab_url, is_notebook_url
 from stemsplit.engines import EngineUnavailableError, ProgressFn
 from stemsplit.separator import FOUR_STEMS, TWO_STEMS
 
@@ -103,6 +103,8 @@ class ColabEngine:
                 outer(fraction, message)
 
         url = self.url or get_colab_url()
+        if url and is_notebook_url(url):
+            raise RemoteUnavailableError(WRONG_LINK_HINT)
         if not url:
             raise RemoteUnavailableError(
                 "No Colab link is set. Start the Colab notebook and paste its link."
