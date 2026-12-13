@@ -6,18 +6,24 @@
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arsha101/stemsplit/blob/main/notebooks/stemsplit_colab.ipynb)
 
 **Split a song into stems (vocals, drums, bass, other), or into music & voice,
-using the Demucs AI model on Google Colab's free GPU, with automatic fallback to
-your own computer.**
+using today's best free AI models (Roformer) on a Google Colab GPU, with
+automatic fallback to your own computer.**
 
 stemsplit is a command line tool, a small local web page and a Python library.
-It has four engines:
+It has five engines:
 
 | Engine | Where it runs | Quality |
 |---|---|---|
-| **auto** (default) | Your Google Colab session's GPU; if Colab is busy, stopped or not set up, **this computer** (Demucs, using its GPU if it has one) | AI, clean |
-| **colab** | Only Google Colab | AI, clean |
-| **demucs** | Only this computer | AI, clean |
+| **auto** (default) | Your Google Colab session's GPU; if Colab is busy, stopped or not set up, **this computer** (best AI, then Demucs, then DSP: whichever is installed and fits in memory) | best |
+| **colab** | Only Google Colab | best |
+| **roformer** | Only this computer: MelBand Roformer for Music & voice, BS-Roformer SW for four stems | best (slower on a laptop) |
+| **demucs** | Only this computer: Meta's Demucs `htdemucs` | good, fast |
 | **dsp** | This computer, classical signal processing (HPSS, REPET-SIM, stereo cue) | rough: audible bleed and "watery" noise |
+
+The models behind **roformer** score about 12.6 dB on the MUSDB18 benchmark of
+real songs for voice, against about 9.9 dB for Demucs (higher is cleaner; 3 dB
+is roughly half the leftover bleed). Stems keep the song's original volume and
+are saved as lossless 32-bit float WAV, ready for an editing project.
 
 The classical engine is kept because it is tiny, needs no AI, and is a readable
 example of how separation works. For music you want to listen to, use the AI.
@@ -38,8 +44,8 @@ example of how separation works. For music you want to listen to, use the AI.
   into stemsplit once and songs are separated there.
 - **Automatic fallback:** if Colab is busy or stopped, songs are separated on
   this computer instead. stemsplit always tells you which one was used.
-- **Optional extras:** a web page (`[ui]`, Gradio) and the local AI engine
-  (`[ai]`, Demucs). The core needs only `numpy`, `scipy` and `soundfile`.
+- **Optional extras:** a web page (`[ui]`, Gradio) and the AI engines
+  (`stemsplit-install-ai`). The core needs only `numpy`, `scipy` and `soundfile`.
 - A built-in, copyright-free **demo song** with known stems, so you can try it
   and *measure* the quality without a music file.
 
@@ -58,18 +64,17 @@ python -m venv .venv
 # macOS/Linux:  source .venv/bin/activate
 
 # 3. Install
-pip install .            # command line + Python library (light)
-pip install ".[ui]"      # + the web page
-pip install ".[ai]"      # + the Demucs AI engine on this computer (PyTorch)
+pip install ".[ui]"      # command line, Python library and the web page
+stemsplit-install-ai     # + the AI engines on this computer (PyTorch, Demucs, Roformer)
 ```
 
-**Using an NVIDIA GPU on Windows or Linux?** Install the GPU build of PyTorch
-first, otherwise pip picks the slower CPU-only build (about 2 GB download):
-
-```bash
-pip install torch --index-url https://download.pytorch.org/whl/cu130
-pip install ".[ai,ui]"
-```
+`stemsplit-install-ai` installs the NVIDIA GPU build of PyTorch when it finds an
+NVIDIA card (otherwise the standard build; about 2 GB either way), then Demucs
+and `audio-separator`, which runs the Roformer models. The first separation
+downloads the model you need (0.7–0.9 GB) into `~/.stemsplit/models`. pip may
+warn that audio-separator wants `diffq` or an older `beartype`: that is expected
+(see `src/stemsplit/install_ai.py`). Without the AI engines, stemsplit still works
+with Colab or the classical `dsp` engine.
 
 Or install straight from GitHub without cloning:
 
@@ -77,7 +82,7 @@ Or install straight from GitHub without cloning:
 pip install "stemsplit @ git+https://github.com/arsha101/stemsplit.git"
 ```
 
-## Use Google Colab's free GPU (recommended)
+## Use a Google Colab GPU (recommended)
 
 1. Open the notebook: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arsha101/stemsplit/blob/main/notebooks/stemsplit_colab.ipynb)
 2. Click **Runtime → Run all**. Sign in with Google if asked and click **Run anyway**.
@@ -99,8 +104,13 @@ stops on purpose), or anything fails there. Free Colab sessions end after a
 while of inactivity: run the notebook again and save the new link.
 
 **Privacy:** with the Auto or Colab engine your song is uploaded to your own
-Colab session. Use `--engine demucs` or `--engine dsp` to keep everything on
+Colab session. Use `--engine roformer`, `demucs` or `dsp` to keep everything on
 this computer.
+
+**Colab Pro:** open the notebook while signed in to your Pro account (check the
+picture at the top right of Colab), then choose a faster GPU before *Run all*:
+**Runtime → Change runtime type → L4 or A100**. The Roformer models are large,
+so a fast GPU makes a big difference.
 
 ## Quick start
 
@@ -242,23 +252,43 @@ For comparison, the Demucs v4 paper reports about 9 dB average SDR on
 MUSDB18-HQ, a benchmark of *real* songs (a harder test than this demo song).
 
 The synthetic demo song is built to fit those clues, which is why its scores
-look better than real music sounds. **Use the AI engines (auto, colab, demucs)
-for real songs**; use `dsp` to learn how separation works, or when nothing else
+look better than real music sounds. **Use the AI engines (auto, colab, roformer,
+demucs) for real songs**; use `dsp` to learn how separation works, or when nothing else
 can run.
 
-## The AI engine on this computer (Demucs)
+## The AI engines on this computer
 
 ```bash
-pip install ".[ai]"
-stemsplit song.mp3 --engine demucs
-stemsplit song.mp3 --engine demucs --mode music-voice
+stemsplit-install-ai                              # once
+stemsplit song.mp3 --engine roformer              # best quality
+stemsplit song.mp3 --engine roformer --mode music-voice
+stemsplit song.mp3 --engine demucs                # faster, lower quality
 ```
 
-This uses Meta's open-source [Demucs](https://github.com/adefossez/demucs)
-(`htdemucs` model). The first run downloads the model weights (about 80 MB).
-It uses an NVIDIA GPU automatically when PyTorch's GPU build is installed (see
-Install); on a CPU it is much slower. If it isn't installed, stemsplit tells you
-how to install it instead of crashing, and the Auto engine falls back to DSP.
+**roformer** runs community models through
+[audio-separator](https://github.com/nomadkaraoke/python-audio-separator):
+
+- Music & voice: **MelBand Roformer** by Kimberley Jensen (voice). `music` is
+  the song minus the voice, so the two add up to the original exactly.
+- Four stems: **BS-Roformer SW** by jarredou, a six-part model; its guitar and
+  piano parts are added to `other`.
+
+stemsplit switches off audio-separator's automatic volume changes, so every
+stem keeps its real level. On a GPU the models run in half precision to fit
+small laptop cards (4 GB works); if the GPU runs out of memory, Auto moves on to
+Demucs.
+
+**demucs** uses Meta's open-source [Demucs](https://github.com/adefossez/demucs)
+(`htdemucs` model, about 80 MB). It gives the same result on every run.
+
+Both use an NVIDIA GPU automatically when PyTorch's GPU build is installed; on a
+CPU they are much slower. If they aren't installed, stemsplit tells you how to
+install them instead of crashing, and Auto falls back to the next engine.
+
+**Your songs matter too.** These models learned from pop and rock songs. On
+cinematic or orchestral music (trailer hits, booms, risers) they are still
+much better than DSP, but no model splits those perfectly into drums, bass and
+other.
 
 ## Speed
 
@@ -266,8 +296,10 @@ Measured on a laptop with an NVIDIA RTX 3050 Laptop GPU (4 GB):
 
 | Engine | 3-minute song | Notes |
 |---|---:|---|
+| roformer, Music & voice, laptop GPU | about 3 min | MelBand Roformer; about 2.4 GB of GPU memory (half precision) |
+| roformer, 4 stems, laptop GPU | about 1 min | BS-Roformer SW; about 1.7 GB of GPU memory |
 | demucs on the laptop GPU | about 10 s | uses about 0.6 GB of GPU memory; the first run also downloads the model (about 30 s) |
-| colab | separation time on Colab's GPU + upload/download time | upload and download of a 3-minute song add some time on a typical home connection |
+| colab | separation time on Colab's GPU + upload/download time | Colab's GPUs (T4, and L4/A100 with Pro) are faster than a laptop GPU for the Roformer models; uploading and downloading a 3-minute song adds some time |
 | dsp | about 53 s | CPU only |
 
 The DSP engine takes about **53 seconds for a 3-minute song** (44.1 kHz
@@ -306,7 +338,8 @@ src/stemsplit/
     bands.py        frequency crossovers
     masks.py        soft-mask helper
   separator.py      combines masks into stems
-  engines/          dsp (default) and demucs (optional)
+  engines/          auto/colab (remote.py), roformer, demucs, dsp
+  install_ai.py     the `stemsplit-install-ai` command
   cli.py            the `stemsplit` command
   webui.py          the `stemsplit-ui` web page
   demo.py           synthetic demo song with known stems
@@ -336,3 +369,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
 - D. Fitzgerald, "Harmonic/Percussive Separation using Median Filtering", DAFx 2010.
 - Z. Rafii and B. Pardo, "Music/Voice Separation using the Similarity Matrix", ISMIR 2012.
 - A. Défossez et al., "Hybrid Transformers for Music Source Separation" (Demucs v4), ICASSP 2023.
+- W.-T. Lu et al., "Music Source Separation with Band-Split RoPE Transformer" (BS-RoFormer), ICASSP 2024.
+- J.-C. Wang et al., "Mel-Band RoFormer for Music Source Separation", ISMIR 2023 LBD.

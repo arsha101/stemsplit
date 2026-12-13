@@ -8,6 +8,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Best-quality AI engine `roformer`**, now used by Auto and on Colab:
+  MelBand Roformer (Kimberley Jensen) for Music & voice and BS-Roformer SW
+  (jarredou) for four stems, run with audio-separator. Much cleaner than Demucs,
+  especially for voice. Auto tries Colab, then this computer's Roformer, Demucs
+  and DSP in that order.
+- `stemsplit-install-ai`: one command to install PyTorch (GPU build when an
+  NVIDIA card is found), Demucs and audio-separator, including on Python 3.14.
+- The Colab notebook installs the new engine, downloads both models up front
+  and explains how to pick a faster GPU with Colab Pro.
 - **AI by default:** new `auto` engine (now the default) separates with Demucs
   on your Google Colab session's GPU, and falls back to this computer (Demucs,
   then classical DSP) when Colab is busy, stopped or not set up. It reports
@@ -22,12 +31,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- WAV stems are now saved as 32-bit float: lossless, and loud peaks are kept
+  instead of being cut off (FLAC stays 24-bit).
+- Demucs gives the same result on every run (it used a random shift before, so
+  two runs of the same song, e.g. on Colab and on the laptop, sounded different).
 - The default engine is now `auto` (AI) instead of `dsp`: the classical engine
   sounds poor on real songs.
 - The web page uses blue instead of orange for buttons and selected options.
 
 ### Fixed
 
+- Songs louder than full scale lost their peaks when sent to Colab; they are
+  now turned down for the trip and back up afterwards.
 - The Colab notebook failed with `unrecognized arguments: --debug`: `stemsplit-ui`
   now has a `--debug` option, and the notebook always installs the newest stemsplit.
 - Pasting the Colab notebook's own address instead of its `gradio.live` link is
