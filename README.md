@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/arsha101/stemsplit/actions/workflows/ci.yml/badge.svg)](https://github.com/arsha101/stemsplit/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![License: MIT](https://img.shields.io/badge/license-MIT-green)
+![License: CC BY-ND 4.0](https://img.shields.io/badge/license-CC%20BY--ND%204.0-green)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arsha101/stemsplit/blob/main/notebooks/stemsplit_colab.ipynb)
 
 **Split a song into stems (vocals, drums, bass, other), or into music & voice,
@@ -408,7 +408,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE). Please only separate music you have the right to use.
+© 2026 arsha101. Shared under [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/). The full text is in [LICENSE](LICENSE).
+
+- **You can** use stemsplit for anything, including paid work.
+- **You can** share it, if you keep the copyright note, give credit and link to the license.
+- **You can't** share a changed version of it.
+
+The AI models and libraries it uses have their own licenses. Please only separate music you have the right to use.
 
 ## References
 

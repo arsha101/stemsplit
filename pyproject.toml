@@ -7,7 +7,7 @@ name = "stemsplit"
 version = "0.2.0"
 description = "Split songs into vocals, drums, bass and other, or into music & voice, with the Demucs AI on Google Colab (free GPU) or your own computer; classical DSP fallback."
 readme = "README.md"
-license = "MIT"
+license = "CC-BY-ND-4.0"
 requires-python = ">=3.10"
 authors = [{ name = "stemsplit contributors" }]
 keywords = ["audio", "music", "source separation", "stems", "dsp", "hpss", "repet", "karaoke"]

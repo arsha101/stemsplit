@@ -2,6 +2,9 @@
 
 Thanks for helping! Bug reports, ideas and pull requests are all welcome.
 
+stemsplit is shared under [CC BY-ND 4.0](LICENSE). You may send a change here as
+a pull request, but please don't publish your own changed version.
+
 ## Set up
 
 ```bash

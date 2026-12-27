@@ -6,6 +6,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- License changed from MIT to CC BY-ND 4.0. Versions up to 0.2.0 were released
+  under MIT.
+
 ## [0.2.0] - 2026-12-13
 
 ### Changed
